@@ -835,6 +835,16 @@
 
       // Auth Gate Rendering & Handlers
       function renderAuthGate() {
+        const allowedViews = {
+          clinician: ['dashboard','patients','assessment','careplan','guidance'],
+          reviewer: ['dashboard','patients','doctorAssessment','risk','evidence','reports'],
+          admin: ['dashboard','patients','reports','audit']
+        };
+        const roleViews = allowedViews[session.role] || allowedViews.clinician;
+        if (!roleViews.includes(state.view)) {
+          state.view = session.role === 'reviewer' ? 'doctorAssessment' : 'dashboard';
+          persist();
+        }
         const isAr = state.lang === 'ar';
         document.documentElement.lang = isAr ? 'ar' : 'en';
         document.documentElement.dir = isAr ? 'rtl' : 'ltr';
@@ -960,6 +970,8 @@
         }
 
         session = { email, name, role, provider, signedInAt: new Date().toISOString() };
+        // Reset the previous user's saved screen so a Doctor never inherits the Nurse workspace.
+        state.view = role === 'reviewer' ? 'doctorAssessment' : 'dashboard';
         safeWriteJson(SESSION_KEY, session);
         logAudit(`تسجيل دخول (${mode}) للمستخدم ${email}`, `Auth (${mode}) for ${email}`);
         persist();
@@ -1516,7 +1528,22 @@
         persist();
         render();
       };
-      window.navigate = function (v) { state.view = v; state.drawerOpen = false; persist(); render(); };
+      window.navigate = function (v) {
+        const allowed = {
+          clinician: ['dashboard','patients','assessment','careplan','guidance'],
+          reviewer: ['dashboard','patients','doctorAssessment','risk','evidence','reports'],
+          admin: ['dashboard','patients','reports','audit']
+        };
+        const roleViews = allowed[session && session.role] || allowed.clinician;
+        if (!roleViews.includes(v)) {
+          toast(state.lang === 'ar' ? 'هذه الصفحة غير متاحة لهذا الحساب.' : 'This page is not available for this account.');
+          return;
+        }
+        state.view = v;
+        state.drawerOpen = false;
+        persist();
+        render();
+      };
       window.toggleDrawer = function () { state.drawerOpen = !state.drawerOpen; render(); };
       window.setCanvasMode = function (m) { state.canvasMode = m; state.calPoints = []; render(); };
       window.toggleMask = function () { state.showMask = !state.showMask; drawCanvas(); };
@@ -1778,7 +1805,7 @@
             <div class="stack">
               ${state.patients.some(p => p.status === 'danger') ? renderDangerBanner('patients') : ''}
               <div class="card card-anim">
-                <div class="card-header"><h2 class="card-title">${t.nav.patients}</h2><button type="button" class="btn btn-primary" onclick="navigate('assessment')">${t.dash.newAssess}</button></div>
+                <div class="card-header"><h2 class="card-title">${t.nav.patients}</h2><button type="button" class="btn btn-primary" onclick="navigate('${session.role === 'reviewer' ? 'doctorAssessment' : 'assessment'}')">${session.role === 'reviewer' ? (isAr ? 'تقييم طبي جديد' : 'New medical assessment') : t.dash.newAssess}</button></div>
                 <div class="table-wrap">
                   <table>
                     <thead><tr><th>ID</th><th>Type</th><th>Class</th><th>Size (cm)</th><th>PUSH</th><th>Status</th><th>Last</th></tr></thead>
@@ -2012,6 +2039,16 @@
         if (!session) {
           renderAuthGate();
           return;
+        }
+        const allowedViews = {
+          clinician: ['dashboard','patients','assessment','careplan','guidance'],
+          reviewer: ['dashboard','patients','doctorAssessment','risk','evidence','reports'],
+          admin: ['dashboard','patients','reports','audit']
+        };
+        const roleViews = allowedViews[session.role] || allowedViews.clinician;
+        if (!roleViews.includes(state.view)) {
+          state.view = session.role === 'reviewer' ? 'doctorAssessment' : 'dashboard';
+          persist();
         }
         const isAr = state.lang === 'ar';
         document.documentElement.lang = isAr ? 'ar' : 'en';

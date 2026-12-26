@@ -610,6 +610,7 @@
           acknowledgedAlerts: {},
           syncQueue: [],
           audit: [],
+          doctorReviews: [],
           lastSyncAt: ''
         };
       }
@@ -660,7 +661,7 @@
           state.showMask = saved.showMask !== false;
           if (saved.roi) state.roi = Object.assign({}, state.roi, saved.roi);
           if (saved.contour) state.contour = Object.assign({}, state.contour, saved.contour);
-          if (Array.isArray(saved.redactions)) state.redactions = saved.redactions;
+          state.redactions = [];
           if (saved.tissue) state.tissue = Object.assign({}, state.tissue, saved.tissue);
           if (saved.aiMeas) state.aiMeas = Object.assign({}, state.aiMeas, saved.aiMeas);
           if (saved.form) state.form = Object.assign({}, state.form, saved.form);
@@ -672,6 +673,7 @@
           if (saved.acknowledgedAlerts) state.acknowledgedAlerts = saved.acknowledgedAlerts;
           if (Array.isArray(saved.syncQueue)) state.syncQueue = saved.syncQueue;
           if (Array.isArray(saved.audit)) state.audit = saved.audit;
+          if (Array.isArray(saved.doctorReviews)) state.doctorReviews = saved.doctorReviews;
           if (saved.lastSyncAt) state.lastSyncAt = saved.lastSyncAt;
         }
       }
@@ -698,6 +700,7 @@
           acknowledgedAlerts: state.acknowledgedAlerts,
           syncQueue: state.syncQueue,
           audit: state.audit,
+          doctorReviews: state.doctorReviews || [],
           lastSyncAt: state.lastSyncAt
         });
       }
@@ -1409,11 +1412,7 @@
         ctx.stroke();
         ctx.restore();
 
-        // Redactions
-        state.redactions.forEach(r => {
-          ctx.fillStyle = '#0f2424';
-          ctx.fillRect(r.x, r.y, r.w, r.h);
-        });
+        // Redaction overlay disabled: do not draw dark rectangles over wound images.
 
         // 2-point calibration line
         if (state.calPoints.length) {
@@ -1717,6 +1716,31 @@
           </div>`).join('')}</div>`;
       }
 
+      window.saveDoctorReview = function() {
+        if (!session || session.role !== 'reviewer') { toast(state.lang === 'ar' ? 'هذه الوظيفة مخصصة لحساب الطبيب.' : 'Doctor account required.'); return; }
+        const val = id => (document.getElementById(id)?.value || '').trim();
+        const review = {
+          id: 'DOC-' + Date.now().toString(36),
+          patientId: val('docPatientId'),
+          impression: val('docImpression'),
+          stage: val('docStage'),
+          location: val('docLocation'),
+          exam: val('docExam'),
+          tests: val('docTests'),
+          plan: val('docPlan'),
+          referral: val('docReferral'),
+          followup: val('docFollowup'),
+          date: new Date().toLocaleString(state.lang === 'ar' ? 'ar-JO' : 'en-US')
+        };
+        if (!review.patientId || !review.impression) { toast(state.lang === 'ar' ? 'أدخل رقم المريض والانطباع الطبي أولاً.' : 'Enter patient ID and medical impression first.'); return; }
+        state.doctorReviews = state.doctorReviews || [];
+        state.doctorReviews.unshift(review);
+        logAudit('حفظ تقييم طبي للمريض ' + review.patientId, 'Saved physician assessment for ' + review.patientId);
+        persist();
+        toast(state.lang === 'ar' ? 'تم حفظ التقييم الطبي.' : 'Medical assessment saved.');
+        render();
+      };
+
       function renderView() {
         const t = I18N[state.lang];
         const isAr = state.lang === 'ar';
@@ -1734,7 +1758,7 @@
               ${getDangerSeverity(computeAlerts()) === 'danger' ? renderDangerBanner('dashboard') : ''}
               <div class="card card-anim card-header">
                 <div><h2 class="card-title" style="font-size:20px;">${dashboardRoleTitle}</h2><p class="card-sub">${dashboardRoleSub}</p></div>
-                <button type="button" class="btn btn-primary no-print" onclick="navigate('${session.role === 'admin' ? 'audit' : 'assessment'}')">${session.role === 'admin' ? (isAr ? 'سجل الإدارة' : 'Admin Audit') : t.dash.newAssess}</button>
+                <button type="button" class="btn btn-primary no-print" onclick="navigate('${session.role === 'admin' ? 'audit' : (session.role === 'reviewer' ? 'doctorAssessment' : 'assessment')}')">${session.role === 'admin' ? (isAr ? 'سجل الإدارة' : 'Admin Audit') : (session.role === 'reviewer' ? (isAr ? 'تقييم طبي جديد' : 'New medical assessment') : t.dash.newAssess)}</button>
               </div>
               <div class="grid-4">
                 <div class="kpi"><div class="kpi-label">${t.dash.kpis[0]}</div><div class="kpi-val">${state.patients.length}</div></div>
@@ -1772,6 +1796,43 @@
                   </table>
                 </div>
               </div>
+            </div>`;
+        }
+
+        if (state.view === 'doctorAssessment') {
+          const latest = (state.doctorReviews || []).slice(0, 5);
+          return `
+            <div class="stack">
+              <div class="card card-anim card-header">
+                <div>
+                  <h2 class="card-title">${isAr ? 'التقييم الطبي للجرح' : 'Physician Wound Assessment'}</h2>
+                  <p class="card-sub">${isAr ? 'مساحة الطبيب: التقييم السريري، تحديد التشخيص الطبي، مراجعة الفحوصات وقرار الخطة.' : 'Doctor workspace: clinical assessment, medical impression, investigations review and treatment decision.'}</p>
+                </div>
+                <span class="badge badge-neutral">${isAr ? 'للطبيب' : 'Doctor only'}</span>
+              </div>
+              <div class="grid-2">
+                <section class="card card-anim">
+                  <h3 class="card-title">${isAr ? 'بيانات التقييم' : 'Assessment details'}</h3>
+                  <div class="field"><label>${isAr ? 'رقم المريض' : 'Patient ID'}</label><input id="docPatientId" class="input" value="${escapeHtml(f.patientId)}" /></div>
+                  <div class="field"><label>${isAr ? 'التشخيص الطبي / الانطباع السريري' : 'Medical diagnosis / clinical impression'}</label><input id="docImpression" class="input" placeholder="${isAr ? 'أدخل الانطباع الطبي' : 'Enter medical impression'}" /></div>
+                  <div class="field"><label>${isAr ? 'تصنيف / مرحلة الجرح' : 'Wound classification / stage'}</label><input id="docStage" class="input" value="${escapeHtml(f.classification || '')}" /></div>
+                  <div class="field"><label>${isAr ? 'الموقع والتوزيع' : 'Location and distribution'}</label><input id="docLocation" class="input" value="${escapeHtml(f.location || '')}" /></div>
+                  <div class="field"><label>${isAr ? 'العلامات السريرية والفحص' : 'Clinical signs and examination'}</label><textarea id="docExam" class="input" rows="3" placeholder="${isAr ? 'مثلاً: احمرار، حرارة موضعية، إفرازات، نخر...' : 'e.g. erythema, local warmth, exudate, necrosis...'}"></textarea></div>
+                  <div class="field"><label>${isAr ? 'الفحوصات المطلوبة / نتائجها' : 'Investigations requested / results'}</label><textarea id="docTests" class="input" rows="3" placeholder="${isAr ? 'أدخل الفحوصات والنتائج المتاحة' : 'Enter tests and available results'}"></textarea></div>
+                </section>
+                <section class="card card-anim">
+                  <h3 class="card-title">${isAr ? 'قرار الطبيب والخطة' : 'Medical decision and plan'}</h3>
+                  <div class="field"><label>${isAr ? 'خطة العلاج' : 'Treatment plan'}</label><textarea id="docPlan" class="input" rows="4" placeholder="${isAr ? 'العلاج، العناية بالجرح، المتابعة...' : 'Treatment, wound management, follow-up...'}"></textarea></div>
+                  <div class="field"><label>${isAr ? 'الإحالة / الاستشارة' : 'Referral / consultation'}</label><input id="docReferral" class="input" placeholder="${isAr ? 'اختياري' : 'Optional'}" /></div>
+                  <div class="field"><label>${isAr ? 'موعد إعادة التقييم' : 'Reassessment timing'}</label><input id="docFollowup" class="input" placeholder="${isAr ? 'مثلاً: خلال 48 ساعة' : 'e.g. within 48 hours'}" /></div>
+                  <button type="button" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:12px;" onclick="saveDoctorReview()">${isAr ? 'حفظ التقييم الطبي' : 'Save medical assessment'}</button>
+                  <p class="card-sub" style="margin-top:8px;">${isAr ? 'هذه مساحة توثيق سريري؛ القرار النهائي للطبيب وفق تقييم المريض والبروتوكول المعتمد.' : 'Documentation workspace only; final decisions remain with the treating clinician and local protocol.'}</p>
+                </section>
+              </div>
+              <section class="card card-anim">
+                <h3 class="card-title">${isAr ? 'آخر التقييمات الطبية' : 'Recent medical assessments'}</h3>
+                ${(latest.length ? latest.map(r => `<div class="kpi" style="margin-top:8px;"><strong>${escapeHtml(r.patientId)}</strong> · ${escapeHtml(r.impression || '—')}<div class="card-sub">${escapeHtml(r.date)} · ${escapeHtml(r.followup || '')}</div><div class="card-sub">${escapeHtml(r.plan || '')}</div></div>`).join('') : `<p class="card-sub">${isAr ? 'لا توجد تقييمات طبية محفوظة بعد.' : 'No medical assessments saved yet.'}</p>`)}
+              </section>
             </div>`;
         }
 
@@ -1961,7 +2022,7 @@
         const t = I18N[state.lang];
 
         const allNavKeys = ['dashboard', 'patients', 'assessment', 'careplan', 'risk', 'guidance', 'anatomy', 'evidence', 'reports', 'audit'];
-        const roleNav = { clinician: ['dashboard','patients','assessment','careplan','guidance'], reviewer: ['dashboard','patients','assessment','risk','evidence','reports'], admin: ['dashboard','patients','reports','audit'] };
+        const roleNav = { clinician: ['dashboard','patients','assessment','careplan','guidance'], reviewer: ['dashboard','patients','doctorAssessment','risk','evidence','reports'], admin: ['dashboard','patients','reports','audit'] };
         const navKeys = roleNav[session.role] || roleNav.clinician;
         const roleName = session.role === 'admin' ? (isAr ? 'مدير النظام' : 'Admin') : session.role === 'reviewer' ? (isAr ? 'طبيب' : 'Doctor') : (isAr ? 'ممرض' : 'Nurse');
         appRoot.innerHTML = `
@@ -1969,15 +2030,10 @@
             <div class="main-col">
               <header class="topbar">
                 <div class="topbar-group">
-                  <strong class="brand-title">${t.appName}</strong><span class="badge badge-neutral">${roleName}</span><nav class="role-nav no-print" aria-label="Primary Navigation">${navKeys.map(k => `<button type="button" class="btn btn-sm ${state.view === k ? 'btn-primary' : ''}" onclick="navigate('${k}')">${escapeHtml(t.nav[k])}</button>`).join('')}</nav>
-                  <span class="badge ${dbCfg.provider === 'offline' ? 'badge-neutral' : 'badge-ok'}">${dbCfg.provider === 'offline' ? t.offlineMode : t.cloudReady}</span>
-                  <span class="badge ${state.syncQueue.length ? 'badge-warn' : 'badge-ok'}">${t.queueLabel}: ${state.syncQueue.length}</span>
+                  <strong class="brand-title">${t.appName}</strong><span class="badge badge-neutral">${roleName}</span><nav class="role-nav no-print" aria-label="Primary Navigation">${navKeys.map(k => `<button type="button" class="btn btn-sm ${state.view === k ? 'btn-primary' : ''}" onclick="navigate('${k}')">${escapeHtml(k === 'doctorAssessment' ? (isAr ? 'التقييم الطبي' : 'Medical assessment') : t.nav[k])}</button>`).join('')}</nav>
                 </div>
                 <div class="topbar-group no-print">
-                  <button type="button" class="btn btn-sm" onclick="syncNow(false)">${t.syncNow}</button>
-                  <button type="button" class="btn btn-sm" onclick="openDbModal()">${t.dbSetup}</button>
                   <button type="button" class="btn btn-sm" onclick="toggleLang()">${t.langBtn}</button>
-                  <button type="button" class="btn btn-sm" onclick="window.print()">${t.print}</button>
                   <button type="button" class="btn btn-sm btn-danger" onclick="signOutUser()">${t.signOut}</button>
                 </div>
               </header>

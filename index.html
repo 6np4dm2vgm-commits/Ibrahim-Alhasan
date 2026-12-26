@@ -728,7 +728,7 @@
       }
 
       function logAudit(arMsg, enMsg) {
-        const actor = session ? `${session.email} (${session.role})` : 'anonymous';
+        const actor = session ? `${session.email} (${(session && session.role)})` : 'anonymous';
         state.audit.unshift({
           id: 'AUD-' + Date.now().toString(36),
           time: new Date().toLocaleString(state.lang === 'ar' ? 'ar-JO' : 'en-US'),
@@ -1524,7 +1524,7 @@
           reviewer: ['dashboard','patients','doctorAssessment','risk','evidence','reports'],
           admin: ['dashboard','patients','reports','audit']
         };
-        const roleViews = allowed[session && session.role] || allowed.clinician;
+        const roleViews = allowed[session && (session && session.role)] || allowed.clinician;
         if (!roleViews.includes(v)) {
           toast(state.lang === 'ar' ? 'هذه الصفحة غير متاحة لهذا الحساب.' : 'This page is not available for this account.');
           return;
@@ -1734,7 +1734,7 @@
       }
 
       window.saveDoctorReview = function() {
-        if (!session || session.role !== 'reviewer') { toast(state.lang === 'ar' ? 'هذه الوظيفة مخصصة لحساب الطبيب.' : 'Doctor account required.'); return; }
+        if (!session || (session && session.role) !== 'reviewer') { toast(state.lang === 'ar' ? 'هذه الوظيفة مخصصة لحساب الطبيب.' : 'Doctor account required.'); return; }
         const val = id => (document.getElementById(id)?.value || '').trim();
         const review = {
           id: 'DOC-' + Date.now().toString(36),
@@ -1767,15 +1767,15 @@
 
         if (state.view === 'dashboard') {
           const dangerCount = state.patients.filter(p => p.status === 'danger').length;
-          const dashboardRoleTitle = session.role === 'admin' ? (isAr ? 'لوحة إدارة النظام' : 'Administration Dashboard') : session.role === 'reviewer' ? (isAr ? 'لوحة التقييم الطبي' : 'Doctor Clinical Dashboard') : (isAr ? 'لوحة متابعة التمريض' : 'Nursing Dashboard');
-          const dashboardRoleSub = session.role === 'admin' ? (isAr ? 'متابعة المستخدمين والحالات والتقارير وسجل النشاط.' : 'Monitor users, cases, reports and audit activity.') : session.role === 'reviewer' ? (isAr ? 'مراجعة الحالات وتقييم الجروح وتوثيق القرارات الطبية.' : 'Review cases, assess wounds and document clinical decisions.') : (isAr ? 'متابعة المرضى والتقييم التمريضي وخطط الرعاية وإعادة التقييم.' : 'Track patients, nursing assessments, care plans and reassessments.');
+          const dashboardRoleTitle = (session && session.role) === 'admin' ? (isAr ? 'لوحة إدارة النظام' : 'Administration Dashboard') : (session && session.role) === 'reviewer' ? (isAr ? 'لوحة التقييم الطبي' : 'Doctor Clinical Dashboard') : (isAr ? 'لوحة متابعة التمريض' : 'Nursing Dashboard');
+          const dashboardRoleSub = (session && session.role) === 'admin' ? (isAr ? 'متابعة المستخدمين والحالات والتقارير وسجل النشاط.' : 'Monitor users, cases, reports and audit activity.') : (session && session.role) === 'reviewer' ? (isAr ? 'مراجعة الحالات وتقييم الجروح وتوثيق القرارات الطبية.' : 'Review cases, assess wounds and document clinical decisions.') : (isAr ? 'متابعة المرضى والتقييم التمريضي وخطط الرعاية وإعادة التقييم.' : 'Track patients, nursing assessments, care plans and reassessments.');
           const meanPush = (state.patients.reduce((acc, p) => acc + (p.push || 0), 0) / Math.max(1, state.patients.length)).toFixed(1);
           return `
             <div class="stack">
               ${getDangerSeverity(computeAlerts()) === 'danger' ? renderDangerBanner('dashboard') : ''}
               <div class="card card-anim card-header">
                 <div><h2 class="card-title" style="font-size:20px;">${dashboardRoleTitle}</h2><p class="card-sub">${dashboardRoleSub}</p></div>
-                <button type="button" class="btn btn-primary no-print" onclick="navigate('${session.role === 'admin' ? 'audit' : (session.role === 'reviewer' ? 'doctorAssessment' : 'assessment')}')">${session.role === 'admin' ? (isAr ? 'سجل الإدارة' : 'Admin Audit') : (session.role === 'reviewer' ? (isAr ? 'تقييم طبي جديد' : 'New medical assessment') : t.dash.newAssess)}</button>
+                <button type="button" class="btn btn-primary no-print" onclick="navigate('${(session && session.role) === 'admin' ? 'audit' : ((session && session.role) === 'reviewer' ? 'doctorAssessment' : 'assessment')}')">${(session && session.role) === 'admin' ? (isAr ? 'سجل الإدارة' : 'Admin Audit') : ((session && session.role) === 'reviewer' ? (isAr ? 'تقييم طبي جديد' : 'New medical assessment') : t.dash.newAssess)}</button>
               </div>
               <div class="grid-4">
                 <div class="kpi"><div class="kpi-label">${t.dash.kpis[0]}</div><div class="kpi-val">${state.patients.length}</div></div>
@@ -1795,7 +1795,7 @@
             <div class="stack">
               ${state.patients.some(p => p.status === 'danger') ? renderDangerBanner('patients') : ''}
               <div class="card card-anim">
-                <div class="card-header"><h2 class="card-title">${t.nav.patients}</h2><button type="button" class="btn btn-primary" onclick="navigate('${session.role === 'reviewer' ? 'doctorAssessment' : 'assessment'}')">${session.role === 'reviewer' ? (isAr ? 'تقييم طبي جديد' : 'New medical assessment') : t.dash.newAssess}</button></div>
+                <div class="card-header"><h2 class="card-title">${t.nav.patients}</h2><button type="button" class="btn btn-primary" onclick="navigate('${(session && session.role) === 'reviewer' ? 'doctorAssessment' : 'assessment'}')">${(session && session.role) === 'reviewer' ? (isAr ? 'تقييم طبي جديد' : 'New medical assessment') : t.dash.newAssess}</button></div>
                 <div class="table-wrap">
                   <table>
                     <thead><tr><th>ID</th><th>Type</th><th>Class</th><th>Size (cm)</th><th>PUSH</th><th>Status</th><th>Last</th></tr></thead>
@@ -2035,9 +2035,9 @@
           reviewer: ['dashboard','patients','doctorAssessment','risk','evidence','reports'],
           admin: ['dashboard','patients','reports','audit']
         };
-        const roleViews = allowedViews[session.role] || allowedViews.clinician;
+        const roleViews = allowedViews[(session && session.role)] || allowedViews.clinician;
         if (!roleViews.includes(state.view)) {
-          state.view = session.role === 'reviewer' ? 'doctorAssessment' : 'dashboard';
+          state.view = (session && session.role) === 'reviewer' ? 'doctorAssessment' : 'dashboard';
           persist();
         }
         const isAr = state.lang === 'ar';
@@ -2050,8 +2050,8 @@
 
         const allNavKeys = ['dashboard', 'patients', 'assessment', 'careplan', 'risk', 'guidance', 'anatomy', 'evidence', 'reports', 'audit'];
         const roleNav = { clinician: ['dashboard','patients','assessment','careplan','guidance'], reviewer: ['dashboard','patients','doctorAssessment','risk','evidence','reports'], admin: ['dashboard','patients','reports','audit'] };
-        const navKeys = roleNav[session.role] || roleNav.clinician;
-        const roleName = session.role === 'admin' ? (isAr ? 'مدير النظام' : 'Admin') : session.role === 'reviewer' ? (isAr ? 'طبيب' : 'Doctor') : (isAr ? 'ممرض' : 'Nurse');
+        const navKeys = roleNav[(session && session.role)] || roleNav.clinician;
+        const roleName = (session && session.role) === 'admin' ? (isAr ? 'مدير النظام' : 'Admin') : (session && session.role) === 'reviewer' ? (isAr ? 'طبيب' : 'Doctor') : (isAr ? 'ممرض' : 'Nurse');
         appRoot.innerHTML = `
           <div class="app-shell">
             <div class="main-col">

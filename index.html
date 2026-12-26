@@ -600,6 +600,7 @@
             appliedDressing: ''
           },
           checkedInterventions: {},
+          nandaCustom: [],
           patients: JSON.parse(JSON.stringify(DEFAULT_PATIENTS)),
           history: JSON.parse(JSON.stringify(DEFAULT_HISTORY)),
           savedCases: [],
@@ -659,6 +660,7 @@
           if (saved.aiMeas) state.aiMeas = Object.assign({}, state.aiMeas, saved.aiMeas);
           if (saved.form) state.form = Object.assign({}, state.form, saved.form);
           if (saved.checkedInterventions) state.checkedInterventions = saved.checkedInterventions;
+          if (Array.isArray(saved.nandaCustom)) state.nandaCustom = saved.nandaCustom;
           if (Array.isArray(saved.patients) && saved.patients.length) state.patients = saved.patients;
           if (Array.isArray(saved.history) && saved.history.length) state.history = saved.history;
           if (Array.isArray(saved.savedCases)) state.savedCases = saved.savedCases;
@@ -684,6 +686,7 @@
           aiMeas: state.aiMeas,
           form: state.form,
           checkedInterventions: state.checkedInterventions,
+          nandaCustom: state.nandaCustom || [],
           patients: state.patients,
           history: state.history,
           savedCases: state.savedCases,
@@ -1130,8 +1133,39 @@
             ]
           });
         }
+        (state.nandaCustom || []).forEach((d, index) => {
+          plan.push({
+            code: d.code || 'Custom',
+            dx: d.name || (isAr ? 'تشخيص تمريضي إضافي' : 'Additional nursing diagnosis'),
+            domain: d.related || (isAr ? 'عوامل مرتبطة: تُستكمل بعد التقييم' : 'Related factors: complete after assessment'),
+            noc: d.goal || (isAr ? 'الهدف: يُحدد ويقاس حسب حالة المريض' : 'Outcome: define and measure for this patient'),
+            nic: [d.intervention || (isAr ? 'التدخل: يُحدد وفق التقييم وبروتوكول المنشأة' : 'Intervention: define from assessment and facility protocol')]
+          });
+        });
         return plan;
       }
+
+      window.addNandaDiagnosis = function () {
+        const nameEl = document.getElementById('nandaNewName');
+        const codeEl = document.getElementById('nandaNewCode');
+        const relatedEl = document.getElementById('nandaNewRelated');
+        const goalEl = document.getElementById('nandaNewGoal');
+        const interventionEl = document.getElementById('nandaNewIntervention');
+        const name = (nameEl?.value || '').trim();
+        if (!name) { toast(state.lang === 'ar' ? 'اكتب اسم التشخيص أولاً.' : 'Enter a diagnosis first.'); return; }
+        state.nandaCustom = state.nandaCustom || [];
+        state.nandaCustom.push({
+          id: 'ND-' + Date.now(), name, code: (codeEl?.value || '').trim(),
+          related: (relatedEl?.value || '').trim(), goal: (goalEl?.value || '').trim(),
+          intervention: (interventionEl?.value || '').trim()
+        });
+        persist(); render();
+        toast(state.lang === 'ar' ? 'تمت إضافة التشخيص إلى خطة التمريض.' : 'Diagnosis added to nursing plan.');
+      };
+      window.removeNandaDiagnosis = function (id) {
+        state.nandaCustom = (state.nandaCustom || []).filter(d => d.id !== id);
+        persist(); render();
+      };
 
       function computeAlerts() {
         const isAr = state.lang === 'ar';
@@ -1784,6 +1818,17 @@
                     <div class="field"><label>Pain (0-10): ${f.pain}</label><input type="range" min="0" max="10" value="${f.pain}" oninput="state.form.pain=Number(this.value);render();" /></div>
                     <div class="field"><label>DFU / Perfusion</label><input class="input" value="${escapeHtml(f.dfuCheck)}" oninput="state.form.dfuCheck=this.value;render();" /></div>
                   </div>
+                  <div class="kpi" style="margin-top:10px;">
+                    <div style="font-weight:800;">${isAr ? 'حسابات أبعاد الجرح' : 'Wound dimension calculations'}</div>
+                    <div class="grid-4" style="margin-top:8px;">
+                      <div><div class="kpi-label">Area (cm²)</div><div class="kpi-val">${(Math.max(0,Number(f.length)||0)*Math.max(0,Number(f.width)||0)).toFixed(2)}</div></div>
+                      <div><div class="kpi-label">Perimeter (cm)</div><div class="kpi-val">${(2*(Math.max(0,Number(f.length)||0)+Math.max(0,Number(f.width)||0))).toFixed(2)}</div></div>
+                      <div><div class="kpi-label">Est. volume (cm³)</div><div class="kpi-val">${(Math.max(0,Number(f.length)||0)*Math.max(0,Number(f.width)||0)*Math.max(0,Number(f.depth)||0)).toFixed(2)}</div></div>
+                      <div><div class="kpi-label">L:W ratio</div><div class="kpi-val">${Number(f.width)>0?(Number(f.length)/Number(f.width)).toFixed(2):'—'}</div></div>
+                    </div>
+                    <div class="card-sub" style="margin-top:6px;">${isAr ? 'هذه حسابات هندسية من القياسات المدخلة. تقدير الأبعاد من الصورة يحتاج مرجع معايرة واضحاً، ولا يُعد تحليلاً سريرياً معتمداً.' : 'These are geometric calculations from entered measurements. Image-based sizing requires a visible calibration reference and is not validated clinical AI.'}</div>
+                    ${state.calibrated && state.aiMeas ? `<div class="card-sub" style="margin-top:4px;">${isAr ? 'تقدير الصورة بعد المعايرة:' : 'Calibrated image estimate:'} ${Number(state.aiMeas.lengthCm||0).toFixed(2)} × ${Number(state.aiMeas.widthCm||0).toFixed(2)} cm · ${Number(state.aiMeas.areaCm2||0).toFixed(2)} cm²</div>` : ''}
+                  </div>
                   <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:12.5px;font-weight:700;">
                     <label style="color:var(--danger);"><input type="checkbox" ${f.sepsisFlag?'checked':''} onchange="state.form.sepsisFlag=this.checked;render();" /> Sepsis / Systemic</label>
                     <label><input type="checkbox" ${f.skinFlags.warmth?'checked':''} onchange="state.form.skinFlags.warmth=this.checked;render();" /> Warmth</label>
@@ -1821,7 +1866,31 @@
         }
 
         if (state.view === 'careplan') {
-          return `<div class="card card-anim"><h2 class="card-title" style="margin-bottom:10px;">${t.nav.careplan}</h2><div class="stack">${plan.map(item => `<div class="kpi"><div style="font-weight:800;">${escapeHtml(item.dx)}</div><div class="card-sub">${escapeHtml(item.domain)} · ${escapeHtml(item.noc)}</div><ul style="margin:6px 0 0;padding-inline-start:18px;">${item.nic.map(n => `<li>${escapeHtml(n)}</li>`).join('')}</ul></div>`).join('')}</div></div>`;
+          return `<div class="stack">
+            <div class="card card-anim">
+              <div class="card-header"><h2 class="card-title">${t.nav.careplan}</h2><span class="badge badge-ok">${isAr ? 'خطة قابلة للتعديل' : 'Editable plan'}</span></div>
+              <p class="card-sub">${isAr ? 'التشخيصات المقترحة تظهر حسب بيانات التقييم، ويمكن إضافة أكثر من تشخيص للمريض.' : 'Suggested diagnoses are based on assessment data; add multiple diagnoses for the patient.'}</p>
+              <div class="stack">${plan.map((item, idx) => `<div class="kpi">
+                <div style="font-weight:800;">${escapeHtml(item.dx)} <span class="badge">${escapeHtml(item.code)}</span></div>
+                <div class="card-sub">${escapeHtml(item.domain)}</div>
+                <div class="card-sub" style="margin-top:5px;"><strong>${isAr ? 'النتيجة المتوقعة:' : 'Expected outcome:'}</strong> ${escapeHtml(item.noc)}</div>
+                <ul style="margin:6px 0 0;padding-inline-start:18px;">${item.nic.map(n => `<li>${escapeHtml(n)}</li>`).join('')}</ul>
+                ${idx >= plan.length - (state.nandaCustom || []).length && (state.nandaCustom || []).length ? `<button type="button" class="btn btn-sm btn-danger no-print" style="margin-top:8px;" onclick="removeNandaDiagnosis('${(state.nandaCustom || [])[idx - (plan.length - state.nandaCustom.length)].id}')">${isAr ? 'حذف التشخيص الإضافي' : 'Remove added diagnosis'}</button>` : ''}
+              </div>`).join('')}</div>
+            </div>
+            <div class="card card-anim">
+              <h3 class="card-title">${isAr ? '＋ إضافة تشخيص تمريضي آخر' : '＋ Add another nursing diagnosis'}</h3>
+              <div class="grid-2" style="gap:10px;">
+                <div class="field"><label>${isAr ? 'اسم التشخيص (NANDA-I)' : 'NANDA-I diagnosis name'}</label><input id="nandaNewName" class="input" placeholder="${isAr ? 'مثال: Acute Pain' : 'e.g. Acute Pain'}" /></div>
+                <div class="field"><label>${isAr ? 'الرمز (اختياري)' : 'Code (optional)'}</label><input id="nandaNewCode" class="input" placeholder="00000" /></div>
+                <div class="field"><label>${isAr ? 'العوامل المرتبطة' : 'Related factors'}</label><input id="nandaNewRelated" class="input" /></div>
+                <div class="field"><label>${isAr ? 'الهدف / النتيجة' : 'Goal / outcome'}</label><input id="nandaNewGoal" class="input" /></div>
+                <div class="field" style="grid-column:1/-1;"><label>${isAr ? 'التدخلات التمريضية' : 'Nursing interventions'}</label><textarea id="nandaNewIntervention" class="input" rows="2"></textarea></div>
+              </div>
+              <button type="button" class="btn btn-primary no-print" style="margin-top:10px;" onclick="addNandaDiagnosis()">${isAr ? 'إضافة التشخيص للخطة' : 'Add diagnosis to plan'}</button>
+              <p class="card-sub" style="margin-top:8px;">${isAr ? 'تحقق من الاسم والتعريف والرمز من إصدار NANDA-I المرخّص؛ الإضافة اليدوية لا تعني اعتماد التشخيص.' : 'Verify label, definition and code against a licensed NANDA-I edition; manual entry does not validate a diagnosis.'}</p>
+            </div>
+          </div>`;
         }
 
         if (state.view === 'reports') {

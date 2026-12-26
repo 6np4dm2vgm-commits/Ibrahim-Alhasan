@@ -835,16 +835,6 @@
 
       // Auth Gate Rendering & Handlers
       function renderAuthGate() {
-        const allowedViews = {
-          clinician: ['dashboard','patients','assessment','careplan','guidance'],
-          reviewer: ['dashboard','patients','doctorAssessment','risk','evidence','reports'],
-          admin: ['dashboard','patients','reports','audit']
-        };
-        const roleViews = allowedViews[session.role] || allowedViews.clinician;
-        if (!roleViews.includes(state.view)) {
-          state.view = session.role === 'reviewer' ? 'doctorAssessment' : 'dashboard';
-          persist();
-        }
         const isAr = state.lang === 'ar';
         document.documentElement.lang = isAr ? 'ar' : 'en';
         document.documentElement.dir = isAr ? 'rtl' : 'ltr';

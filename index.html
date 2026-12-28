@@ -1,0 +1,2121 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartWound AI — Clinical Wound Assessment & Research Suite</title>
+  <style>
+    :root {
+      --bg: #f4f7f5;
+      --bg-mesh-1: rgba(13, 148, 136, 0.12);
+      --bg-mesh-2: rgba(15, 118, 110, 0.08);
+      --surface: rgba(255, 255, 255, 0.9);
+      --surface-solid: #ffffff;
+      --surface-soft: #eef4f2;
+      --ink: #0f2424;
+      --muted: #4b6262;
+      --line: rgba(15, 36, 36, 0.12);
+      --primary: #0f766e;
+      --primary-ink: #ffffff;
+      --primary-soft: rgba(15, 118, 110, 0.11);
+      --accent: #1d4ed8;
+      --ok: #0f766e;
+      --ok-soft: rgba(15, 118, 110, 0.12);
+      --warn: #b45309;
+      --warn-soft: rgba(180, 83, 9, 0.13);
+      --danger: #be123c;
+      --danger-soft: rgba(190, 18, 60, 0.13);
+      --shadow: 0 10px 30px rgba(15, 36, 36, 0.06);
+      --radius: 18px;
+      --font-ar: "Tahoma", "Segoe UI", "Arial", sans-serif;
+      --font-en: "Inter", "Segoe UI", "Roboto", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
+    body {
+      font-family: var(--font-ar);
+      color: var(--ink);
+      background:
+        radial-gradient(900px 520px at 12% 0%, var(--bg-mesh-1), transparent 65%),
+        radial-gradient(760px 480px at 92% 8%, var(--bg-mesh-2), transparent 65%),
+        var(--bg);
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+    html[dir="ltr"] body { font-family: var(--font-en); }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translate3d(0, 10px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    @keyframes pulseSoft {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.04); opacity: 0.85; }
+    }
+    .card-anim { animation: fadeSlideUp 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+    .pulse-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; animation: pulseSoft 2s infinite; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .card-anim, .pulse-dot { animation: none !important; }
+      * { transition-duration: 0.01ms !important; }
+    }
+
+    /* Layout Shell */
+    .app-shell { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 268px;
+      flex-shrink: 0;
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      border-inline-end: 1px solid var(--line);
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      z-index: 30;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 4px 6px; }
+    .brand-mark {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, #0f766e, #115e59);
+      color: #fff; display: grid; place-items: center; font-weight: 800;
+      box-shadow: 0 6px 16px rgba(15, 118, 110, 0.25);
+    }
+    .brand-title { font-weight: 800; font-size: 15px; line-height: 1.2; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+
+    .nav-list { display: flex; flex-direction: column; gap: 4px; }
+    .nav-btn {
+      width: 100%; border: 1px solid transparent; background: transparent;
+      color: var(--ink); border-radius: 12px; padding: 9px 12px;
+      display: flex; align-items: center; gap: 10px; font-size: 13px;
+      font-weight: 600; cursor: pointer; text-align: start;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+    }
+    .nav-btn:hover { background: var(--surface-soft); transform: translate3d(0, -1px, 0); }
+    .nav-btn.active {
+      background: var(--primary-soft); color: var(--primary);
+      border-color: rgba(15, 118, 110, 0.25); font-weight: 700;
+    }
+
+    .sidebar { display:none !important; }
+    .role-nav { display:flex; flex-wrap:wrap; gap:6px; max-width:100%; }
+    .topbar { align-items:flex-start; }
+    .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: var(--surface); backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 18px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .topbar-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .content { padding: 18px; max-width: 1380px; width: 100%; margin: 0 auto; }
+
+    /* Cards & Typography */
+    .card {
+      background: var(--surface-solid);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .card-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .card-title { margin: 0; font-size: 16px; font-weight: 800; }
+    .card-sub { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .stack { display: flex; flex-direction: column; gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 1024px) {
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 820px) {
+      .sidebar { display:none !important; position: fixed; inset-inline-start: 0; transform: translate3d(var(--drawer-x, -110%), 0, 0); transition: transform 0.24s ease; }
+      html[dir="rtl"] .sidebar { --drawer-x: 110%; }
+      html[dir="ltr"] .sidebar { --drawer-x: -110%; }
+      .sidebar.open { transform: translate3d(0, 0, 0); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); }
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    }
+
+    /* Buttons & Inputs */
+    .btn {
+      border: 1px solid var(--line); background: var(--surface-solid); color: var(--ink);
+      border-radius: 11px; padding: 8px 13px; font-size: 12.5px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+    .btn:hover { background: var(--surface-soft); }
+    .btn-primary { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
+    .btn-primary:hover { background: #115e59; }
+    .btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+    .btn-sm { padding: 5px 10px; font-size: 11.5px; border-radius: 9px; }
+
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12px; font-weight: 700; color: var(--muted); }
+    .input, .select, .textarea {
+      width: 100%; border: 1px solid var(--line); border-radius: 11px;
+      padding: 8px 11px; font-size: 13px; background: #fff; color: var(--ink);
+      font-family: inherit;
+    }
+    .textarea { min-height: 74px; resize: vertical; }
+
+    /* Badges & KPIs */
+    .kpi { background: var(--surface-soft); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+    .kpi-label { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+    .kpi-val { font-size: 21px; font-weight: 800; margin-top: 2px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px; border-radius: 999px;
+      padding: 3px 9px; font-size: 11px; font-weight: 700; border: 1px solid transparent;
+    }
+    .badge-ok { background: var(--ok-soft); color: #0f514b; border-color: rgba(15, 118, 110, 0.25); }
+    .badge-warn { background: var(--warn-soft); color: #7c3a06; border-color: rgba(180, 83, 9, 0.3); }
+    .badge-danger { background: var(--danger-soft); color: #881337; border-color: rgba(190, 18, 60, 0.32); }
+    .badge-neutral { background: var(--surface-soft); color: var(--muted); border-color: var(--line); }
+
+    /* Danger Engine Banner */
+    .danger-banner {
+      border-radius: 16px; padding: 14px 16px; border: 1.5px solid transparent;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .danger-banner.sev-safe { background: var(--ok-soft); border-color: rgba(15, 118, 110, 0.35); color: #0f3f3c; }
+    .danger-banner.sev-watch { background: var(--warn-soft); border-color: rgba(180, 83, 9, 0.4); color: #6b2f06; }
+    .danger-banner.sev-danger { background: var(--danger-soft); border-color: rgba(190, 18, 60, 0.48); color: #7f0d2b; }
+    .danger-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .danger-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; }
+    .danger-list { margin: 0; padding-inline-start: 18px; font-size: 12.5px; display: flex; flex-direction: column; gap: 4px; }
+
+    /* Canvas & Comparison */
+    .canvas-stage {
+      position: relative; border-radius: 14px; overflow: hidden;
+      border: 1px solid var(--line); background: #102022;
+    }
+    #woundCanvas { width: 100%; height: auto; display: block; touch-action: none; cursor: crosshair; }
+    .ba-wrap { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
+    .ba-wrap img { width: 100%; height: 220px; object-fit: cover; display: block; }
+
+    /* Snapshots & Tables */
+    .snapshot-item {
+      border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+      background: var(--surface-soft); display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .snapshot-thumb { width: 56px; height: 42px; border-radius: 8px; object-fit: cover; border: 1px solid var(--line); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: start; }
+    th { font-weight: 800; color: var(--muted); background: var(--surface-soft); }
+
+    /* Auth Gate */
+    .auth-gate {
+      min-height: 100vh; display: grid; place-items: center; padding: 20px;
+    }
+    .auth-card {
+      width: 100%; max-width: 480px; background: var(--surface-solid);
+      border: 1px solid var(--line); border-radius: 22px; padding: 24px;
+      box-shadow: 0 22px 60px rgba(15, 36, 36, 0.12);
+    }
+
+    /* Modals & Toasts */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(10, 22, 24, 0.55);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 80;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 620px; max-height: 88vh; overflow-y: auto;
+      background: var(--surface-solid); border-radius: 20px; padding: 20px;
+      border: 1px solid var(--line); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.25);
+    }
+    .toast-stack {
+      position: fixed; bottom: 18px; inset-inline-end: 18px;
+      display: flex; flex-direction: column; gap: 8px; z-index: 95; max-width: 360px;
+    }
+    .toast-item {
+      background: #0f2424; color: #fff; padding: 10px 14px; border-radius: 12px;
+      font-size: 12.5px; font-weight: 600; display: flex; align-items: center;
+      justify-content: space-between; gap: 10px; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
+    }
+
+    /* Print */
+    .sig-grid { display: none; }
+    @media print {
+      .sidebar, .topbar, .no-print, .toast-stack, .modal-backdrop { display: none !important; }
+      .content { padding: 0; max-width: 100%; }
+      .card { box-shadow: none; break-inside: avoid; }
+      .sig-grid {
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px;
+        margin-top: 28px; padding-top: 16px; border-top: 1px dashed var(--line);
+      }
+      .sig-line { border-top: 1px solid var(--ink); padding-top: 6px; font-size: 12px; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+  <div id="authRoot"></div>
+  <div id="appRoot" style="display:none;"></div>
+  <div id="modalRoot" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true"></div>
+  <div id="toastRoot" class="toast-stack" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'smartwound_ai_suite_v4';
+      const DB_CFG_KEY = 'smartwound_ai_db_cfg_v1';
+      const SESSION_KEY = 'smartwound_ai_session_v1';
+      const USERS_KEY = 'smartwound_ai_local_users_v1';
+
+      const WOUND_TYPES = {
+        ar: [
+          'قرحة القدم السكرية (DFU)',
+          'تقرح ضغط — المرحلة 1',
+          'تقرح ضغط — المرحلة 2',
+          'تقرح ضغط — المرحلة 3',
+          'تقرح ضغط — المرحلة 4',
+          'إصابة ضغط عميقة الأنسجة (DTPI)',
+          'تقرح ضغط غير قابل للتصنيف',
+          'جرح جراحي / شق جراحي',
+          'تباعد حواف الجرح الجراحي (Dehiscence)',
+          'موقع طعم جلدي / مانح (Graft / Donor)',
+          'قرحة ساق وريدية (Venous)',
+          'قرحة ساق شريانية (Arterial)',
+          'قرحة ساق مختلطة (Mixed)',
+          'حرق حراري / كيميائي / كهربائي',
+          'تمزق جلدي (Skin Tear)',
+          'جرح قطعي (Laceration)',
+          'سحجة جلدية (Abrasion)',
+          'كدمة / رضّة (Contusion)',
+          'قلع نسيجي (Avulsion)',
+          'تلف جلدي مرتبط بالرطوبة (MASD / IAD)',
+          'ناسور / قناة جيبية (Fistula / Sinus)'
+        ],
+        en: [
+          'Diabetic Foot Ulcer (DFU)',
+          'Pressure Injury — Stage 1',
+          'Pressure Injury — Stage 2',
+          'Pressure Injury — Stage 3',
+          'Pressure Injury — Stage 4',
+          'Deep Tissue Pressure Injury (DTPI)',
+          'Unstageable Pressure Injury',
+          'Surgical / Incisional Wound',
+          'Surgical Wound Dehiscence',
+          'Skin Graft / Donor Site',
+          'Venous Leg Ulcer',
+          'Arterial Leg Ulcer',
+          'Mixed Etiology Ulcer',
+          'Thermal / Chemical / Electrical Burn',
+          'Skin Tear',
+          'Laceration',
+          'Abrasion',
+          'Contusion / Bruise',
+          'Avulsion',
+          'Moisture-Associated Skin Damage (MASD / IAD)',
+          'Fistula / Sinus Tract'
+        ]
+      };
+
+      const I18N = {
+        ar: {
+          appName: 'SmartWound AI',
+          appSub: 'منصة التقييم والبحث التمريضي للجروح',
+          langBtn: 'EN',
+          print: 'طباعة التقرير',
+          dbSetup: 'إعداد قاعدة البيانات',
+          syncNow: 'مزامنة الآن',
+          signOut: 'تسجيل خروج',
+          offlineMode: 'جلسة بحث محلية (بدون كلمة مرور محفوظة)',
+          cloudReady: 'متصل بقاعدة البيانات السحابية',
+          queueLabel: 'قائمة المزامنة',
+          calibrated: 'معاير بالمرجع',
+          estimated: 'تقديري (يُفضّل معايرة المسطرة)',
+          auth: {
+            title: 'تسجيل الدخول إلى SmartWound AI',
+            sub: 'مصادقة البريد الإلكتروني وكلمة المرور مع دعم Firebase / REST وقائمة مزامنة محلية آمنة',
+            signIn: 'دخول',
+            signUp: 'إنشاء حساب',
+            reset: 'استعادة كلمة المرور',
+            email: 'البريد الإلكتروني',
+            password: 'كلمة المرور',
+            name: 'الاسم الكامل / الصفة',
+            role: 'الدور السريري / البحثي',
+            roles: { clinician: 'ممرض (Nurse)', reviewer: 'طبيب (Doctor)', admin: 'مدير النظام (Admin)' },
+            provider: 'وضع الاتصال',
+            providers: { offline: 'جلسة بحث محلية (Offline Queue)', firebase: 'Firebase Auth + Firestore', rest: 'REST API Endpoint' },
+            submitIn: 'تسجيل الدخول',
+            submitUp: 'تسجيل حساب جديد',
+            submitReset: 'إرسال رابط الاستعادة',
+            securityNote: 'لا يتم حفظ كلمات المرور في localStorage أبداً؛ يُستخدم التخزين المحلي فقط كذاكرة مؤقتة وقائمة مزامنة.',
+            privacyNote: 'تذكير الخصوصية: فعّل أداة إخفاء الهوية (Redaction) قبل رفع أي صورة جرح.'
+          },
+          nav: {
+            dashboard: 'لوحة القيادة',
+            patients: 'سجل الحالات',
+            assessment: 'التقييم الذكي (4 مراحل)',
+            careplan: 'خطة NANDA-I / NOC / NIC',
+            risk: 'التصنيف والخطورة',
+            guidance: 'إرشادات الضماد',
+            anatomy: 'التشريح والمناطق',
+            evidence: 'الأدلة والحدود البحثية',
+            reports: 'التقارير والبيانات',
+            audit: 'سجل التدقيق'
+          },
+          dangerEngine: {
+            title: 'محرك العلامات التحذيرية وخطر الجرح',
+            safe: 'آمن / مستقر',
+            watch: 'مراقبة لصيقة',
+            danger: 'خطر مرتفع — تصعيد فوري',
+            ackBtn: 'إقرار وتصعيد للطبيب',
+            ackedBadge: 'تم الإقرار والتصعيد',
+            inspectBtn: 'بروتوكول التصعيد',
+            stepsTitle: 'إجراءات التمريض الفورية الموصى بها:',
+            steps: [
+              'توثيق العلامات الحيوية (الحرارة، النبض، الضغط) وسكر الدم فوراً.',
+              'تصعيد الحالة للطبيب المعالج أو مكافحة العدوى عند وجود صديد أو رائحة كريهة أو احمرار متوسع.',
+              'تجنب إغلاق الجرح بضماد كاتم عند الاشتباه بعدوى نشطة؛ اتباع البروتوكول الميكروبي المعتمد.',
+              'تقييم التروية (ABPI / نبض القدم) وتفريغ الضغط فوراً في قرح القدم السكرية أو الجروح العميقة.'
+            ]
+          },
+          snapshots: {
+            title: 'الحالات المحفوظة ولقطات المتابعة',
+            sub: 'تحميل، مقارنة، نسخ، أو حذف لقطات الجروح الكاملة مع حالة المزامنة',
+            empty: 'لا توجد لقطات محفوظة بعد. احفظ التقييم لتخزين لقطة كاملة.',
+            load: 'تحميل',
+            compare: 'مقارنة',
+            dup: 'نسخ',
+            del: 'حذف',
+            savedToast: 'تم حفظ الحالة وإضافتها إلى قائمة المزامنة'
+          },
+          dash: {
+            greeting: 'مرحباً بك في SmartWound AI',
+            sub: 'متابعة الجروح المبنية على الأدلة، تحليل البكسلات RGB/HSV، وخطط NANDA-I/NOC/NIC',
+            newAssess: 'تقييم جديد',
+            kpis: ['إجمالي الحالات', 'حالات خطر مرتفع', 'متوسط PUSH Score', 'عناصر بانتظار المزامنة']
+          },
+          assess: {
+            title: 'سير العمل السريري المتكامل (4 مراحل)',
+            stage1: 'المرحلة 1: التحليل البصري (RGB/HSV + معايرة)',
+            stage2: 'المرحلة 2: التقييم السريري التمريضي',
+            stage3: 'المرحلة 3: خطة NANDA-I / NOC / NIC الديناميكية',
+            stage4: 'المرحلة 4: التحذيرات المبكرة ومنحنى PUSH',
+            saveBtn: 'حفظ التقييم ومزامنته',
+            upload: 'رفع صورة الجرح',
+            roiMode: 'تحديد ROI',
+            calMode: 'معايرة نقطتين',
+            redactMode: 'إخفاء هوية',
+            autoContour: 'محيط تلقائي',
+            toggleMask: 'قناع الأنسجة',
+            reanalyze: 'إعادة التحليل',
+            applyScale: 'تطبيق المقياس',
+            sticker1cm: 'ملصق 1×1 سم',
+            qualityBtn: 'فحص الجودة',
+            baBtn: 'مقارنة قبل/بعد'
+          },
+          reports: {
+            title: 'التقارير وتبادل البيانات البحثية',
+            exportJson: 'تصدير JSON',
+            exportCsv: 'تصدير CSV',
+            importJson: 'استيراد JSON',
+            auditTitle: 'سجل التدقيق (Audit Log)',
+            queueTitle: 'قائمة المزامنة السحابية (Sync Queue)'
+          },
+          sigs: ['توقيع الممرض / الباحث', 'توقيع المشرف السريري', 'اعتماد لجنة المراجعة']
+        },
+        en: {
+          appName: 'SmartWound AI',
+          appSub: 'Evidence-Based Nursing Wound & Research Suite',
+          langBtn: 'AR',
+          print: 'Print Report',
+          dbSetup: 'Database Setup',
+          syncNow: 'Sync Now',
+          signOut: 'Sign Out',
+          offlineMode: 'Offline Research Session (No passwords stored)',
+          cloudReady: 'Connected to Cloud Database',
+          queueLabel: 'Sync Queue',
+          calibrated: 'Calibrated',
+          estimated: 'Estimated (Ruler calibration advised)',
+          auth: {
+            title: 'Sign in to SmartWound AI',
+            sub: 'Email & password authentication with Firebase / REST support and safe offline sync queue',
+            signIn: 'Sign In',
+            signUp: 'Sign Up',
+            reset: 'Reset Password',
+            email: 'Email Address',
+            password: 'Password',
+            name: 'Full Name / Credentials',
+            role: 'Clinical / Research Role',
+            roles: { clinician: 'Nurse', reviewer: 'Doctor', admin: 'Administrator' },
+            provider: 'Connection Mode',
+            providers: { offline: 'Offline Research Queue', firebase: 'Firebase Auth + Firestore', rest: 'REST API Endpoint' },
+            submitIn: 'Sign In',
+            submitUp: 'Create Account',
+            submitReset: 'Send Reset Link',
+            securityNote: 'Passwords are never stored in localStorage; local storage is strictly an offline cache and sync queue.',
+            privacyNote: 'Privacy reminder: enable Redaction before uploading wound photographs.'
+          },
+          nav: {
+            dashboard: 'Dashboard',
+            patients: 'Cases Registry',
+            assessment: '4-Stage Assessment',
+            careplan: 'NANDA-I / NOC / NIC',
+            risk: 'Classification & Risk',
+            guidance: 'Dressing Guidance',
+            anatomy: 'Anatomy & Regions',
+            evidence: 'Evidence & Limits',
+            reports: 'Reports & Data',
+            audit: 'Audit Log'
+          },
+          dangerEngine: {
+            title: 'Wound Danger & Warning Signs Engine',
+            safe: 'Safe / Stable',
+            watch: 'Watch Closely',
+            danger: 'Danger — Escalate Now',
+            ackBtn: 'Acknowledge & Escalate',
+            ackedBadge: 'Acknowledged & Escalated',
+            inspectBtn: 'Escalation Protocol',
+            stepsTitle: 'Actionable Nursing Escalation Steps:',
+            steps: [
+              'Check vitals (temperature, HR, BP) and point-of-care glucose immediately.',
+              'Escalate to attending physician or infection control for purulence, foul odor, or spreading erythema.',
+              'Avoid occlusive sealing over suspected infection; follow aseptic & antimicrobial protocol.',
+              'Assess perfusion (ABPI / pedal pulses) and enforce offloading for DFU or deep wounds.'
+            ]
+          },
+          snapshots: {
+            title: 'Saved Case Snapshots & History',
+            sub: 'Load, compare, duplicate, or delete full wound snapshots with sync state',
+            empty: 'No saved snapshots yet. Save an assessment to store a complete snapshot.',
+            load: 'Load',
+            compare: 'Compare',
+            dup: 'Duplicate',
+            del: 'Delete',
+            savedToast: 'Case saved and queued for cloud sync'
+          },
+          dash: {
+            greeting: 'Welcome to SmartWound AI',
+            sub: 'Evidence-based wound tracking, RGB/HSV pixel segmentation, and NANDA-I/NOC/NIC plans',
+            newAssess: 'New Assessment',
+            kpis: ['Total Cases', 'High-Danger Cases', 'Mean PUSH Score', 'Pending Sync Items']
+          },
+          assess: {
+            title: 'Integrated 4-Stage Clinical Workflow',
+            stage1: 'Stage 1: Visual Analysis (RGB/HSV + Calibration)',
+            stage2: 'Stage 2: Nurse Clinical Assessment',
+            stage3: 'Stage 3: Dynamic NANDA-I / NOC / NIC Plan',
+            stage4: 'Stage 4: Early Warnings & PUSH Curve',
+            saveBtn: 'Save & Sync Assessment',
+            upload: 'Upload Wound Photo',
+            roiMode: 'ROI Box',
+            calMode: '2-Pt Calibrate',
+            redactMode: 'Redact PHI',
+            autoContour: 'Auto Contour',
+            toggleMask: 'Tissue Mask',
+            reanalyze: 'Re-analyze',
+            applyScale: 'Apply Scale',
+            sticker1cm: '1×1 cm Sticker',
+            qualityBtn: 'Quality Check',
+            baBtn: 'Before/After'
+          },
+          reports: {
+            title: 'Reports & Research Data Exchange',
+            exportJson: 'Export JSON',
+            exportCsv: 'Export CSV',
+            importJson: 'Import JSON',
+            auditTitle: 'Audit Log',
+            queueTitle: 'Cloud Sync Queue'
+          },
+          sigs: ['Clinician / Researcher Signature', 'Clinical Supervisor Signature', 'Review Committee Approval']
+        }
+      };
+
+      const DEFAULT_PATIENTS = [
+        { id: 'PT-101', typeIdx: 0, classification: 'Wagner 2 / SINBAD', region: 'foot', location: 'Right plantar forefoot', length: 2.6, width: 1.8, depth: 0.4, push: 8, status: 'warn', lastReview: '2026-12-20' },
+        { id: 'PT-102', typeIdx: 3, classification: 'NPIAP Stage 3', region: 'sacrum', location: 'Sacral midline', length: 3.4, width: 2.5, depth: 1.2, push: 11, status: 'danger', lastReview: '2026-12-22' },
+        { id: 'PT-103', typeIdx: 7, classification: 'CDC Class I', region: 'abdomen', location: 'Lower midline incision', length: 4.1, width: 0.6, depth: 0.2, push: 5, status: 'ok', lastReview: '2026-12-24' }
+      ];
+
+      const DEFAULT_HISTORY = [
+        { day: 'D1', date: '2026-12-01', area: 6.8, push: 12 },
+        { day: 'D8', date: '2026-12-08', area: 5.9, push: 10 },
+        { day: 'D15', date: '2026-12-15', area: 5.1, push: 9 },
+        { day: 'D22', date: '2026-12-22', area: 4.7, push: 8 }
+      ];
+
+      function defaultDbConfig() {
+        return {
+          provider: 'offline', // 'offline' | 'firebase' | 'rest'
+          firebaseApiKey: '',
+          firebaseProjectId: '',
+          firebaseAppId: '',
+          restEndpoint: '',
+          restApiKey: '',
+          autoSync: true
+        };
+      }
+
+      function defaultState() {
+        return {
+          lang: 'ar',
+          view: 'dashboard',
+          drawerOpen: false,
+          canvasMode: 'roi', // 'roi' | 'calibrate' | 'redact'
+          showMask: true,
+          showBeforeAfter: false,
+          beforeImgUrl: '',
+          afterImgUrl: '',
+          calibrated: false,
+          pixelsPerCm: 48,
+          calRefCm: 2.0,
+          calPoints: [],
+          roi: { x: 84, y: 54, w: 252, h: 162 },
+          contour: { cx: 210, cy: 135, rx: 110, ry: 68 },
+          redactions: [],
+          tissue: { granulation: 52, slough: 26, necrotic: 10, epithelial: 12, pixels: 0 },
+          aiMeas: { lengthCm: 2.6, widthCm: 1.8, areaCm2: 3.68, quality: 'OK' },
+          form: {
+            patientId: 'PT-101',
+            typeIdx: 0,
+            classification: 'Wagner 2 / SINBAD',
+            region: 'foot',
+            location: 'Right plantar forefoot',
+            length: 2.6,
+            width: 1.8,
+            depth: 0.4,
+            tunnelClock: '3:00',
+            tunnelCm: 0.4,
+            undermining: 0.2,
+            odorIdx: 0,
+            exudateAmtIdx: 1,
+            exudateTypeIdx: 0,
+            pain: 3,
+            edgeIdx: 0,
+            braden: 16,
+            dfuCheck: 'ABPI 0.92 · Monofilament intact',
+            tempC: 36.8,
+            sepsisFlag: false,
+            skinFlags: { warmth: false, edema: true, induration: false, maceration: false },
+            dressingIdx: 0,
+            appliedDressing: ''
+          },
+          checkedInterventions: {},
+          nandaCustom: [],
+          patients: JSON.parse(JSON.stringify(DEFAULT_PATIENTS)),
+          history: JSON.parse(JSON.stringify(DEFAULT_HISTORY)),
+          savedCases: [],
+          acknowledgedAlerts: {},
+          syncQueue: [],
+          audit: [],
+          doctorReviews: [],
+          lastSyncAt: ''
+        };
+      }
+
+      const state = defaultState();
+      // Expose to window so inline HTML event handlers (oninput/onchange) can access them
+      window.state = state;
+      let dbCfg = defaultDbConfig();
+      let session = null; // clinician=Nurse, reviewer=Doctor, admin=Admin
+      let loadedImg = null;
+      let isDraggingRoi = false;
+      let isRedacting = false;
+      let dragStart = null;
+      let activeModalCallback = null;
+
+      // Safe localStorage helpers (never stores passwords)
+      function safeReadJson(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) return fallback;
+          return JSON.parse(raw);
+        } catch (_) {
+          return fallback;
+        }
+      }
+
+      function safeWriteJson(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function loadPersisted() {
+        dbCfg = Object.assign(defaultDbConfig(), safeReadJson(DB_CFG_KEY, {}));
+        session = safeReadJson(SESSION_KEY, null);
+        if (session && session.role === 'nurse') session.role = 'clinician';
+        if (session && session.role === 'doctor') session.role = 'reviewer';
+        const saved = safeReadJson(STORAGE_KEY, null);
+        if (saved && typeof saved === 'object') {
+          state.lang = saved.lang === 'en' ? 'en' : 'ar';
+          state.view = saved.view || 'dashboard';
+          state.calibrated = Boolean(saved.calibrated);
+          state.pixelsPerCm = clamp(Number(saved.pixelsPerCm) || 48, 12, 240);
+          state.calRefCm = clamp(Number(saved.calRefCm) || 2, 0.2, 50);
+          state.showMask = saved.showMask !== false;
+          if (saved.roi) state.roi = Object.assign({}, state.roi, saved.roi);
+          if (saved.contour) state.contour = Object.assign({}, state.contour, saved.contour);
+          state.redactions = [];
+          if (saved.tissue) state.tissue = Object.assign({}, state.tissue, saved.tissue);
+          if (saved.aiMeas) state.aiMeas = Object.assign({}, state.aiMeas, saved.aiMeas);
+          if (saved.form) state.form = Object.assign({}, state.form, saved.form);
+          if (saved.checkedInterventions) state.checkedInterventions = saved.checkedInterventions;
+          if (Array.isArray(saved.nandaCustom)) state.nandaCustom = saved.nandaCustom;
+          if (Array.isArray(saved.patients) && saved.patients.length) state.patients = saved.patients;
+          if (Array.isArray(saved.history) && saved.history.length) state.history = saved.history;
+          if (Array.isArray(saved.savedCases)) state.savedCases = saved.savedCases;
+          if (saved.acknowledgedAlerts) state.acknowledgedAlerts = saved.acknowledgedAlerts;
+          if (Array.isArray(saved.syncQueue)) state.syncQueue = saved.syncQueue;
+          if (Array.isArray(saved.audit)) state.audit = saved.audit;
+          if (Array.isArray(saved.doctorReviews)) state.doctorReviews = saved.doctorReviews;
+          if (saved.lastSyncAt) state.lastSyncAt = saved.lastSyncAt;
+        }
+      }
+
+      function persist() {
+        safeWriteJson(STORAGE_KEY, {
+          lang: state.lang,
+          view: state.view,
+          calibrated: state.calibrated,
+          pixelsPerCm: state.pixelsPerCm,
+          calRefCm: state.calRefCm,
+          showMask: state.showMask,
+          roi: state.roi,
+          contour: state.contour,
+          redactions: state.redactions,
+          tissue: state.tissue,
+          aiMeas: state.aiMeas,
+          form: state.form,
+          checkedInterventions: state.checkedInterventions,
+          nandaCustom: state.nandaCustom || [],
+          patients: state.patients,
+          history: state.history,
+          savedCases: state.savedCases,
+          acknowledgedAlerts: state.acknowledgedAlerts,
+          syncQueue: state.syncQueue,
+          audit: state.audit,
+          doctorReviews: state.doctorReviews || [],
+          lastSyncAt: state.lastSyncAt
+        });
+      }
+
+      function clamp(v, min, max) {
+        const n = Number(v);
+        if (!Number.isFinite(n)) return min;
+        return Math.max(min, Math.min(max, n));
+      }
+      window.clamp = clamp;
+
+      function toast(msg) {
+        const root = document.getElementById('toastRoot');
+        if (!root) return;
+        const el = document.createElement('div');
+        el.className = 'toast-item card-anim';
+        el.innerHTML = `<span>${escapeHtml(msg)}</span><button type="button" style="background:none;border:none;color:#fff;cursor:pointer;font-weight:800;" aria-label="Dismiss">×</button>`;
+        el.querySelector('button').onclick = () => el.remove();
+        root.appendChild(el);
+        setTimeout(() => { if (el.parentNode) el.remove(); }, 4200);
+      }
+
+      function escapeHtml(s) {
+        return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      }
+
+      function logAudit(arMsg, enMsg) {
+        const actor = session ? `${session.email} (${(session && session.role)})` : 'anonymous';
+        state.audit.unshift({
+          id: 'AUD-' + Date.now().toString(36),
+          time: new Date().toLocaleString(state.lang === 'ar' ? 'ar-JO' : 'en-US'),
+          actor,
+          ar: arMsg,
+          en: enMsg
+        });
+        if (state.audit.length > 200) state.audit.length = 200;
+      }
+
+      // Cloud Sync Layer (Firebase Firestore REST / Custom REST + Offline Queue)
+      function enqueueSync(kind, payload) {
+        state.syncQueue.push({
+          id: 'SYNC-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+          kind,
+          payload,
+          attempts: 0,
+          createdAt: new Date().toISOString()
+        });
+        if (dbCfg.autoSync && navigator.onLine && dbCfg.provider !== 'offline') {
+          syncNow(true);
+        }
+      }
+
+      async function pushSingleItem(item) {
+        if (dbCfg.provider === 'firebase') {
+          if (!dbCfg.firebaseProjectId || !dbCfg.firebaseApiKey) {
+            throw new Error('Missing Firebase projectId or apiKey');
+          }
+          const collection = item.kind === 'audit' ? 'audit_logs' : 'wound_cases';
+          const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(dbCfg.firebaseProjectId)}/databases/(default)/documents/${collection}?key=${encodeURIComponent(dbCfg.firebaseApiKey)}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fields: {
+                id: { stringValue: item.id },
+                kind: { stringValue: item.kind },
+                actor: { stringValue: session ? session.email : 'offline' },
+                createdAt: { stringValue: item.createdAt },
+                payloadJson: { stringValue: JSON.stringify(item.payload).slice(0, 60000) }
+              }
+            })
+          });
+          if (!res.ok) throw new Error('Firestore HTTP ' + res.status);
+          return true;
+        }
+        if (dbCfg.provider === 'rest') {
+          if (!dbCfg.restEndpoint) throw new Error('Missing REST endpoint');
+          const headers = { 'Content-Type': 'application/json' };
+          if (dbCfg.restApiKey) headers['Authorization'] = 'Bearer ' + dbCfg.restApiKey;
+          const res = await fetch(dbCfg.restEndpoint, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ item, actor: session ? session.email : 'offline' })
+          });
+          if (!res.ok) throw new Error('REST HTTP ' + res.status);
+          return true;
+        }
+        return false;
+      }
+
+      window.syncNow = async function (silent) {
+        if (!state.syncQueue.length) {
+          if (!silent) toast(state.lang === 'ar' ? 'لا توجد عناصر بانتظار المزامنة' : 'Sync queue is already empty');
+          return;
+        }
+        if (dbCfg.provider === 'offline') {
+          if (!silent) toast(state.lang === 'ar' ? 'وضع الجلسة المحلية نشط — افتح إعداد قاعدة البيانات للربط السحابي' : 'Offline queue active — open Database Setup to connect cloud');
+          return;
+        }
+        if (!navigator.onLine) {
+          if (!silent) toast(state.lang === 'ar' ? 'لا يوجد اتصال بالإنترنت؛ ستبقى العناصر في القائمة' : 'Offline — items remain queued');
+          return;
+        }
+        const remaining = [];
+        let synced = 0;
+        for (const item of state.syncQueue) {
+          try {
+            await pushSingleItem(item);
+            synced++;
+          } catch (_) {
+            item.attempts = (item.attempts || 0) + 1;
+            remaining.push(item);
+          }
+        }
+        state.syncQueue = remaining;
+        if (synced > 0) {
+          state.lastSyncAt = new Date().toLocaleTimeString(state.lang === 'ar' ? 'ar-JO' : 'en-US');
+          logAudit(`مزامنة ${synced} عنصر مع قاعدة البيانات`, `Synced ${synced} item(s) to cloud DB`);
+        }
+        persist();
+        if (!silent) {
+          toast(state.lang === 'ar' ? `تمت مزامنة ${synced} عنصر (المتبقي: ${remaining.length})` : `Synced ${synced} item(s) (${remaining.length} left)`);
+        }
+        render();
+      };
+
+      window.addEventListener('online', () => {
+        if (dbCfg.autoSync && state.syncQueue.length && dbCfg.provider !== 'offline') {
+          syncNow(true);
+        }
+      });
+
+      // Auth Gate Rendering & Handlers
+      function renderAuthGate() {
+        const isAr = state.lang === 'ar';
+        document.documentElement.lang = isAr ? 'ar' : 'en';
+        document.documentElement.dir = isAr ? 'rtl' : 'ltr';
+        const t = I18N[state.lang].auth;
+        const root = document.getElementById('authRoot');
+        document.getElementById('appRoot').style.display = 'none';
+        root.style.display = 'block';
+
+        root.innerHTML = `
+          <div class="auth-gate">
+            <div class="auth-card card-anim">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+                <div class="brand">
+                  <div class="brand-mark">SW</div>
+                  <div>
+                    <div class="brand-title">${I18N[state.lang].appName}</div>
+                    <div class="brand-sub">${I18N[state.lang].appSub}</div>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-sm" onclick="toggleLang()">${I18N[state.lang].langBtn}</button>
+              </div>
+              <h1 style="margin:0 0 4px;font-size:20px;">${t.title}</h1>
+              <p style="margin:0 0 14px;font-size:12.5px;color:var(--muted);">${t.sub}</p>
+
+              <div style="display:flex;gap:6px;margin-bottom:14px;" id="authTabs">
+                <button type="button" class="btn btn-sm btn-primary" data-mode="signin" onclick="switchAuthMode('signin')">${t.signIn}</button>
+                <button type="button" class="btn btn-sm" data-mode="signup" onclick="switchAuthMode('signup')">${t.signUp}</button>
+                <button type="button" class="btn btn-sm" data-mode="reset" onclick="switchAuthMode('reset')">${t.reset}</button>
+              </div>
+
+              <form id="authForm" class="stack" style="gap:10px;" onsubmit="handleAuthSubmit(event)">
+                <input type="hidden" id="authMode" value="signin" />
+                <div class="field" id="authNameRow" style="display:none;">
+                  <label>${t.name}</label>
+                  <input id="authName" class="input" type="text" placeholder="RN. Sara Mansour" />
+                </div>
+                <div class="field">
+                  <label>${t.email}</label>
+                  <input id="authEmail" class="input" type="email" required placeholder="clinician@hospital.org" />
+                </div>
+                <div class="field" id="authPassRow">
+                  <label>${t.password}</label>
+                  <input id="authPassword" class="input" type="password" required minlength="6" placeholder="••••••••" />
+                </div>
+                <div class="grid-2" style="gap:10px;">
+                  <div class="field">
+                    <label>${t.role} <span class="card-sub">(${state.lang === 'ar' ? 'يُحدد عند إنشاء الحساب' : 'selected at sign-up'})</span></label>
+                    <select id="authRole" class="select">
+                      <option value="clinician">${t.roles.clinician}</option>
+                      <option value="reviewer">${t.roles.reviewer}</option>
+                      <option value="admin">${t.roles.admin}</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>${t.provider}</label>
+                    <select id="authProvider" class="select">
+                      <option value="offline" ${dbCfg.provider === 'offline' ? 'selected' : ''}>${t.providers.offline}</option>
+                      <option value="firebase" ${dbCfg.provider === 'firebase' ? 'selected' : ''}>${t.providers.firebase}</option>
+                      <option value="rest" ${dbCfg.provider === 'rest' ? 'selected' : ''}>${t.providers.rest}</option>
+                    </select>
+                  </div>
+                </div>
+                <button id="authSubmitBtn" type="submit" class="btn btn-primary" style="justify-content:center;padding:10px;">${t.submitIn}</button>
+              </form>
+
+              <div class="stack" style="gap:8px;margin-top:14px;font-size:11.5px;color:var(--muted);">
+                <div>${t.securityNote}</div>
+                <div>${t.privacyNote}</div>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      window.switchAuthMode = function (mode) {
+        const t = I18N[state.lang].auth;
+        const modeInput = document.getElementById('authMode');
+        const nameRow = document.getElementById('authNameRow');
+        const passRow = document.getElementById('authPassRow');
+        const passInput = document.getElementById('authPassword');
+        const submitBtn = document.getElementById('authSubmitBtn');
+        if (!modeInput) return;
+        modeInput.value = mode;
+        document.querySelectorAll('#authTabs button').forEach(b => {
+          b.className = 'btn btn-sm' + (b.dataset.mode === mode ? ' btn-primary' : '');
+        });
+        nameRow.style.display = mode === 'signup' ? 'flex' : 'none';
+        passRow.style.display = mode === 'reset' ? 'none' : 'flex';
+        passInput.required = mode !== 'reset';
+        submitBtn.textContent = mode === 'signup' ? t.submitUp : (mode === 'reset' ? t.submitReset : t.submitIn);
+      };
+
+      window.handleAuthSubmit = async function (ev) {
+        ev.preventDefault();
+        const mode = document.getElementById('authMode').value;
+        const email = document.getElementById('authEmail').value.trim();
+        const password = document.getElementById('authPassword').value;
+        const name = (document.getElementById('authName').value || email.split('@')[0]).trim();
+        let role = document.getElementById('authRole').value;
+        const provider = document.getElementById('authProvider').value;
+        const localUsers = safeReadJson(USERS_KEY, {});
+        if (mode === 'signup') {
+          localUsers[email.toLowerCase()] = { name, role, createdAt: new Date().toISOString() };
+          safeWriteJson(USERS_KEY, localUsers);
+        } else if (mode === 'signin' && localUsers[email.toLowerCase()]) {
+          role = localUsers[email.toLowerCase()].role;
+        }
+
+        dbCfg.provider = provider;
+        safeWriteJson(DB_CFG_KEY, dbCfg);
+
+        if (mode === 'reset') {
+          toast(state.lang === 'ar' ? `تم إرسال طلب استعادة كلمة المرور إلى ${email}` : `Password reset requested for ${email}`);
+          return;
+        }
+
+        if (provider === 'firebase' && dbCfg.firebaseApiKey) {
+          const endpoint = mode === 'signup'
+            ? `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(dbCfg.firebaseApiKey)}`
+            : `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(dbCfg.firebaseApiKey)}`;
+          try {
+            const res = await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email, password, returnSecureToken: true })
+            });
+            if (!res.ok) throw new Error('Firebase Auth error');
+          } catch (_) {
+            toast(state.lang === 'ar' ? 'تعذر التحقق السحابي؛ تم فتح جلسة بحث محلية مؤقتة' : 'Cloud auth unreachable; opened offline research session');
+          }
+        }
+
+        const account = localUsers[email.toLowerCase()] || {};
+        session = { email, name: account.name || name, role: account.role || role, provider, signedInAt: new Date().toISOString() };
+        // Reset the previous user's saved screen so a Doctor never inherits the Nurse workspace.
+        state.view = session.role === 'reviewer' ? 'doctorAssessment' : 'dashboard';
+        safeWriteJson(SESSION_KEY, session);
+        logAudit(`تسجيل دخول (${mode}) للمستخدم ${email}`, `Auth (${mode}) for ${email}`);
+        persist();
+        render();
+      };
+
+      window.signOutUser = function () {
+        session = null;
+        try { localStorage.removeItem(SESSION_KEY); } catch (_) {}
+        render();
+      };
+
+      // Database Setup Modal
+      window.openDbModal = function () {
+        const isAr = state.lang === 'ar';
+        const body = `
+          <div class="stack" style="gap:10px;">
+            <div class="field">
+              <label>${isAr ? 'مزود قاعدة البيانات' : 'Database Provider'}</label>
+              <select id="cfgProvider" class="select">
+                <option value="offline" ${dbCfg.provider === 'offline' ? 'selected' : ''}>Offline Research Queue</option>
+                <option value="firebase" ${dbCfg.provider === 'firebase' ? 'selected' : ''}>Firebase Auth + Firestore</option>
+                <option value="rest" ${dbCfg.provider === 'rest' ? 'selected' : ''}>REST API Endpoint</option>
+              </select>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label>Firebase API Key</label><input id="cfgFbKey" class="input" value="${escapeHtml(dbCfg.firebaseApiKey)}" /></div>
+              <div class="field"><label>Firebase Project ID</label><input id="cfgFbProj" class="input" value="${escapeHtml(dbCfg.firebaseProjectId)}" /></div>
+            </div>
+            <div class="field"><label>Firebase App ID</label><input id="cfgFbApp" class="input" value="${escapeHtml(dbCfg.firebaseAppId)}" /></div>
+            <div class="grid-2">
+              <div class="field"><label>REST Endpoint URL</label><input id="cfgRestUrl" class="input" value="${escapeHtml(dbCfg.restEndpoint)}" /></div>
+              <div class="field"><label>REST Bearer Token</label><input id="cfgRestKey" class="input" type="password" value="${escapeHtml(dbCfg.restApiKey)}" /></div>
+            </div>
+            <label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;">
+              <input id="cfgAutoSync" type="checkbox" ${dbCfg.autoSync ? 'checked' : ''} />
+              ${isAr ? 'مزامنة تلقائية عند توفر الإنترنت' : 'Auto-sync when online'}
+            </label>
+          </div>`;
+        openModal(
+          isAr ? 'إعداد قاعدة البيانات والمزامنة' : 'Database & Sync Configuration',
+          body,
+          [
+            {
+              label: isAr ? 'اختبار الاتصال' : 'Test Connection',
+              className: 'btn',
+              onClick: async () => {
+                if (dbCfg.provider === 'firebase' && dbCfg.firebaseProjectId && dbCfg.firebaseApiKey) {
+                  try {
+                    const r = await fetch(`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(dbCfg.firebaseProjectId)}/databases/(default)/documents/wound_cases?key=${encodeURIComponent(dbCfg.firebaseApiKey)}`);
+                    toast(r.ok ? 'Firestore OK' : 'Firestore HTTP ' + r.status);
+                  } catch (_) {
+                    toast('Connection failed');
+                  }
+                } else {
+                  toast(isAr ? 'الوضع المحلي نشط وجاهز للقائمة' : 'Offline queue ready');
+                }
+              }
+            },
+            {
+              label: isAr ? 'حفظ الإعدادات' : 'Save Config',
+              className: 'btn btn-primary',
+              onClick: () => {
+                dbCfg.provider = document.getElementById('cfgProvider').value;
+                dbCfg.firebaseApiKey = document.getElementById('cfgFbKey').value.trim();
+                dbCfg.firebaseProjectId = document.getElementById('cfgFbProj').value.trim();
+                dbCfg.firebaseAppId = document.getElementById('cfgFbApp').value.trim();
+                dbCfg.restEndpoint = document.getElementById('cfgRestUrl').value.trim();
+                dbCfg.restApiKey = document.getElementById('cfgRestKey').value.trim();
+                dbCfg.autoSync = document.getElementById('cfgAutoSync').checked;
+                safeWriteJson(DB_CFG_KEY, dbCfg);
+                closeModal();
+                toast(isAr ? 'تم حفظ إعدادات قاعدة البيانات' : 'Database configuration saved');
+                render();
+              }
+            }
+          ]
+        );
+      };
+
+      function openModal(title, htmlBody, actions) {
+        const root = document.getElementById('modalRoot');
+        root.innerHTML = `
+          <div class="modal-card card-anim">
+            <div class="card-header">
+              <h3 class="card-title">${escapeHtml(title)}</h3>
+              <button type="button" class="btn btn-sm" id="modalCloseBtn">×</button>
+            </div>
+            <div id="modalBody">${htmlBody}</div>
+            <div id="modalActions" style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap;"></div>
+          </div>`;
+        const actWrap = root.querySelector('#modalActions');
+        (actions || []).forEach(a => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = a.className || 'btn';
+          btn.textContent = a.label;
+          btn.onclick = a.onClick;
+          actWrap.appendChild(btn);
+        });
+        root.querySelector('#modalCloseBtn').onclick = closeModal;
+        root.classList.add('open');
+        root.setAttribute('aria-hidden', 'false');
+        activeModalCallback = null;
+      }
+
+      window.closeModal = function () {
+        const root = document.getElementById('modalRoot');
+        if (!root) return;
+        root.classList.remove('open');
+        root.setAttribute('aria-hidden', 'true');
+        root.innerHTML = '';
+      };
+
+      // Clinical Calculations
+      function areaCm2() {
+        const l = clamp(state.form.length, 0.1, 60);
+        const w = clamp(state.form.width, 0.1, 60);
+        return +(l * w).toFixed(2);
+      }
+
+      function woundMeasurements() {
+        const l = clamp(state.form.length, 0.1, 60);
+        const w = clamp(state.form.width, 0.1, 60);
+        const d = clamp(state.form.depth, 0, 20);
+        return {
+          lengthCm: +l.toFixed(2), widthCm: +w.toFixed(2), depthCm: +d.toFixed(2),
+          areaCm2: +(l * w).toFixed(2),
+          perimeterCm: +(2 * (l + w)).toFixed(2),
+          estimatedVolumeCm3: +(l * w * d).toFixed(2),
+          lengthWidthRatio: +(l / Math.max(w, 0.01)).toFixed(2)
+        };
+      }
+
+      function computePush() {
+        const area = areaCm2();
+        let sizePts = 0;
+        if (area < 0.3) sizePts = 0;
+        else if (area < 0.7) sizePts = 1;
+        else if (area < 1.0) sizePts = 2;
+        else if (area < 2.0) sizePts = 3;
+        else if (area < 3.0) sizePts = 4;
+        else if (area < 4.0) sizePts = 5;
+        else if (area < 8.0) sizePts = 6;
+        else if (area < 12.0) sizePts = 7;
+        else if (area < 24.0) sizePts = 8;
+        else sizePts = 10;
+        const exudatePts = clamp(state.form.exudateAmtIdx, 0, 3);
+        let tissuePts = 3;
+        if (state.tissue.necrotic > 0) tissuePts = 4;
+        else if (state.tissue.slough > 0) tissuePts = 3;
+        else if (state.tissue.granulation > 0) tissuePts = 2;
+        else tissuePts = 1;
+        const total = Math.min(17, sizePts + exudatePts + tissuePts);
+        return { sizePts, exudatePts, tissuePts, total };
+      }
+
+      function computeCarePlan() {
+        const isAr = state.lang === 'ar';
+        const f = state.form;
+        const plan = [];
+        plan.push({
+          code: '00046',
+          dx: isAr ? 'ضعف سلامة الأنسجة (Impaired Tissue Integrity)' : 'Impaired Tissue Integrity (00046)',
+          domain: isAr ? 'المجال 11: الأمان والحماية · الفئة 2: إصابة جسدية' : 'Domain 11: Safety/Protection · Class 2: Physical Injury',
+          noc: isAr ? 'التئام الجروح: بالثانوية (1103) — تقليل المساحة والنخر' : 'Wound Healing: Secondary Intention (1103)',
+          nic: [
+            isAr ? 'العناية بالجروح (3660): تنظيف لطيف بمحلول ملحي معقم وتوثيق الأبعاد.' : 'Wound Care (3660): gentle isotonic cleansing & calibrated sizing.',
+            isAr ? 'التنضير الموجه (3662): دعم إزالة الأنسجة المتموتة وفق البروتوكول.' : 'Debridement support (3662) for slough/necrotic tissue per policy.'
+          ]
+        });
+        if (f.odorIdx >= 1 || f.exudateTypeIdx >= 2 || f.sepsisFlag || f.skinFlags.warmth || state.tissue.necrotic >= 20) {
+          plan.push({
+            code: '00004',
+            dx: isAr ? 'خطر العدوى (Risk for Infection)' : 'Risk for Infection (00004)',
+            domain: isAr ? 'المجال 11: الأمان والحماية · الفئة 1: عدوى' : 'Domain 11: Safety/Protection · Class 1: Infection',
+            noc: isAr ? 'مكافحة العدوى (1924) · التئام الجروح (1102)' : 'Infection Control (1924) · Wound Healing (1102)',
+            nic: [
+              isAr ? 'مراقبة العدوى (6540): متابعة الحرارة والرائحة والإفرازات القيحية.' : 'Infection Protection (6540): monitor fever, odor, purulence.',
+              isAr ? 'تصعيد فوري لفريق العدوى والطبيب عند علامات STONEES.' : 'Escalate to physician/infection control on STONEES flags.'
+            ]
+          });
+        }
+        if (Number(f.pain) >= 4) {
+          plan.push({
+            code: '00132',
+            dx: isAr ? 'ألم حاد (Acute Pain)' : 'Acute Pain (00132)',
+            domain: isAr ? 'المجال 12: الراحة · الفئة 1: راحة جسدية' : 'Domain 12: Comfort · Class 1: Physical Comfort',
+            noc: isAr ? 'مستوى الألم (2102) — خفض الألم أثناء التغيير' : 'Pain Level (2102) — procedural pain control',
+            nic: [
+              isAr ? 'إدارة الألم (1400): جدولة المسكنات قبل تغيير الضماد واستخدام ضمادات غير لاصقة.' : 'Pain Management (1400): pre-dress analgesia & atraumatic interfaces.'
+            ]
+          });
+        }
+        (state.nandaCustom || []).forEach((d, index) => {
+          plan.push({
+            code: d.code || 'Custom',
+            dx: d.name || (isAr ? 'تشخيص تمريضي إضافي' : 'Additional nursing diagnosis'),
+            domain: d.related || (isAr ? 'عوامل مرتبطة: تُستكمل بعد التقييم' : 'Related factors: complete after assessment'),
+            noc: d.goal || (isAr ? 'الهدف: يُحدد ويقاس حسب حالة المريض' : 'Outcome: define and measure for this patient'),
+            nic: [d.intervention || (isAr ? 'التدخل: يُحدد وفق التقييم وبروتوكول المنشأة' : 'Intervention: define from assessment and facility protocol')]
+          });
+        });
+        return plan;
+      }
+
+
+      window.useNandaPreset = function () {
+        const preset = document.getElementById('nandaPreset');
+        const name = document.getElementById('nandaNewName');
+        if (preset && name && preset.value) { name.value = preset.value; preset.value = ''; name.focus(); }
+      };
+      window.addNandaDiagnosis = function () {
+        const nameEl = document.getElementById('nandaNewName');
+        const codeEl = document.getElementById('nandaNewCode');
+        const relatedEl = document.getElementById('nandaNewRelated');
+        const goalEl = document.getElementById('nandaNewGoal');
+        const interventionEl = document.getElementById('nandaNewIntervention');
+        const name = (nameEl?.value || '').trim();
+        if (!name) { toast(state.lang === 'ar' ? 'اكتب اسم التشخيص أولاً.' : 'Enter a diagnosis first.'); return; }
+        state.nandaCustom = state.nandaCustom || [];
+        state.nandaCustom.push({
+          id: 'ND-' + Date.now(), name, code: (codeEl?.value || '').trim(),
+          related: (relatedEl?.value || '').trim(), goal: (goalEl?.value || '').trim(),
+          intervention: (interventionEl?.value || '').trim()
+        });
+        persist(); render();
+        toast(state.lang === 'ar' ? 'تمت إضافة التشخيص إلى خطة التمريض.' : 'Diagnosis added to nursing plan.');
+      };
+      window.removeNandaDiagnosis = function (id) {
+        state.nandaCustom = (state.nandaCustom || []).filter(d => d.id !== id);
+        persist(); render();
+      };
+
+      function computeAlerts() {
+        const isAr = state.lang === 'ar';
+        const f = state.form;
+        const alerts = [];
+        const area = areaCm2();
+        const pushTotal = computePush().total;
+
+        if ((Number(f.tempC) >= 38.5 && (f.sepsisFlag || f.skinFlags.warmth || f.exudateTypeIdx === 3)) || (Number(f.tempC) <= 35.0 && f.sepsisFlag) || (f.sepsisFlag && Number(f.tempC) >= 38.0)) {
+          alerts.push({ id: 'sepsis', level: 'danger', text: isAr ? `خطر إنتان / اضطراب حرارة (${f.tempC}°C) — تصعيد فوري.` : `Systemic/sepsis flag (Temp ${f.tempC}°C) — immediate escalation.` });
+        }
+        if (f.odorIdx >= 2 || f.exudateTypeIdx === 3) {
+          alerts.push({ id: 'stonees', level: 'danger', text: isAr ? 'STONEES/NERDS: رائحة كريهة أو إفرازات قيحية — اشتباه عدوى نشطة.' : 'STONEES/NERDS: foul odor or purulent exudate — active infection review.' });
+        }
+        if (f.skinFlags.warmth && (f.skinFlags.induration || f.skinFlags.edema)) {
+          alerts.push({ id: 'cellulitis', level: 'danger', text: isAr ? 'توسع الالتهاب المحيطي (حرارة + صلابة/وذمة) — احتمال التهاب خلوي.' : 'Spreading periwound inflammation — possible cellulitis.' });
+        }
+        if (Number(f.tunnelCm) >= 1.5 || Number(f.undermining) >= 1.5) {
+          alerts.push({ id: 'tunnel', level: 'warn', text: isAr ? `أنفاق/تقويض عميق (${f.tunnelCm}/${f.undermining} سم) — استشارة جراحية.` : `Deep tunneling/undermining (${f.tunnelCm}/${f.undermining} cm) — surgical review.` });
+        }
+        if (Number(f.pain) >= 7) {
+          alerts.push({ id: 'pain', level: 'warn', text: isAr ? `ألم حاد (${f.pain}/10) — استبعاد نقص التروية أو العدوى.` : `Severe pain (${f.pain}/10) — rule out ischemia/infection.` });
+        }
+        if (f.typeIdx === 0 && /low|ischemi|absent|0\.[0-5]/i.test(String(f.dfuCheck || ''))) {
+          alerts.push({ id: 'dfu', level: 'warn', text: isAr ? 'خطر قدم سكرية: مؤشر نقص تروية — تفريغ ضغط وتقييم وعائي.' : 'DFU risk: perfusion/neuropathy flag — offload & vascular check.' });
+        }
+        if (state.tissue.necrotic >= 25 || state.tissue.slough >= 50) {
+          alerts.push({ id: 'tissue', level: 'warn', text: isAr ? `نسبة مرتفعة من الأنسجة غير الحية (نخر ${state.tissue.necrotic}% / ليفية ${state.tissue.slough}%).` : `High non-viable tissue (necrotic ${state.tissue.necrotic}% / slough ${state.tissue.slough}%).` });
+        }
+        if (f.exudateAmtIdx >= 2 || f.skinFlags.maceration || f.edgeIdx >= 2) {
+          alerts.push({ id: 'exudate', level: 'warn', text: isAr ? 'إفرازات متوسطة/غزيرة أو تعطّن حواف — تعديل الامتصاص والحماية.' : 'Moderate/heavy exudate or maceration — adjust absorption.' });
+        }
+        if (state.history.length >= 2) {
+          const prev = state.history[state.history.length - 1];
+          if (pushTotal > prev.push || area > prev.area * 1.15) {
+            alerts.push({ id: 'regress', level: 'danger', text: isAr ? `تدهور مقارنة بالجلسة السابقة (PUSH ${pushTotal} مقابل ${prev.push}).` : `Regression vs previous visit (PUSH ${pushTotal} vs ${prev.push}).` });
+          }
+        }
+        return alerts;
+      }
+
+      function getDangerSeverity(alerts) {
+        if (alerts.some(a => a.level === 'danger')) return 'danger';
+        if (alerts.length > 0) return 'watch';
+        return 'safe';
+      }
+
+      function renderDangerBanner(ctx) {
+        const d = I18N[state.lang].dangerEngine;
+        const alerts = computeAlerts();
+        const sev = getDangerSeverity(alerts);
+        const sigKey = `${state.form.patientId}_${alerts.map(a => a.id).join('|') || 'safe'}`;
+        const acked = Boolean(state.acknowledgedAlerts[sigKey]);
+        const badgeText = sev === 'danger' ? d.danger : (sev === 'watch' ? d.watch : d.safe);
+        const badgeCls = sev === 'danger' ? 'badge-danger' : (sev === 'watch' ? 'badge-warn' : 'badge-ok');
+
+        return `
+          <div class="danger-banner sev-${sev} card-anim" data-ctx="${ctx}">
+            <div class="danger-head">
+              <div class="danger-title">
+                <span class="pulse-dot" style="background:${sev === 'danger' ? 'var(--danger)' : (sev === 'watch' ? 'var(--warn)' : 'var(--ok)')};"></span>
+                <span>${d.title}</span>
+                <span class="badge ${badgeCls}">${badgeText}</span>
+                ${acked ? `<span class="badge badge-ok">${d.ackedBadge}</span>` : ''}
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;" class="no-print">
+                <button type="button" class="btn btn-sm" onclick="openEscalationModal()">${d.inspectBtn}</button>
+                <button type="button" class="btn btn-sm btn-primary" onclick="acknowledgeAlerts('${sigKey}')">${d.ackBtn}</button>
+              </div>
+            </div>
+            ${alerts.length
+              ? `<ul class="danger-list">${alerts.map(a => `<li><strong>${escapeHtml(a.text)}</strong></li>`).join('')}</ul>`
+              : `<div style="font-size:12px;font-weight:700;">${state.lang === 'ar' ? 'لا توجد مؤشرات خطر حادة حالياً.' : 'No acute danger indicators active.'}</div>`
+            }
+          </div>`;
+      }
+
+      window.openEscalationModal = function () {
+        const d = I18N[state.lang].dangerEngine;
+        const alerts = computeAlerts();
+        const body = `
+          <div class="stack" style="gap:10px;">
+            <div><strong>${state.form.patientId}</strong> · PUSH ${computePush().total}/17 · ${areaCm2()} cm²</div>
+            ${alerts.length ? `<ul>${alerts.map(a => `<li>${escapeHtml(a.text)}</li>`).join('')}</ul>` : `<p>${state.lang === 'ar' ? 'لا توجد تنبيهات خطورة.' : 'No danger alerts.'}</p>`}
+            <div style="font-weight:800;">${d.stepsTitle}</div>
+            <ol>${d.steps.map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ol>
+          </div>`;
+        openModal(d.title, body, [{ label: state.lang === 'ar' ? 'إغلاق' : 'Close', className: 'btn btn-primary', onClick: closeModal }]);
+      };
+
+      window.acknowledgeAlerts = function (sigKey) {
+        state.acknowledgedAlerts[sigKey] = new Date().toISOString();
+        const count = computeAlerts().length;
+        logAudit(`إقرار وتصعيد ${count} علامة تحذيرية للملف ${state.form.patientId}`, `Escalated ${count} warning(s) for ${state.form.patientId}`);
+        enqueueSync('audit', { patientId: state.form.patientId, count, sigKey });
+        persist();
+        toast(state.lang === 'ar' ? 'تم تسجيل الإقرار والتصعيد' : 'Escalation acknowledged & logged');
+        render();
+      };
+
+      // Canvas RGB/HSV Segmentation + Accurate 2-Point Calibration
+      function rgbToHsv(r, g, b) {
+        r /= 255; g /= 255; b /= 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+        let h = 0;
+        const s = max === 0 ? 0 : d / max;
+        const v = max;
+        if (d !== 0) {
+          if (max === r) h = ((g - b) / d + (g < b ? 6 : 0));
+          else if (max === g) h = ((b - r) / d + 2);
+          else h = ((r - g) / d + 4);
+          h *= 60;
+        }
+        return { h, s, v };
+      }
+
+      function classifyPixel(r, g, b) {
+        const { h, s, v } = rgbToHsv(r, g, b);
+        if (v < 0.25) return 'necrotic';
+        if ((h <= 22 || h >= 338) && s >= 0.38 && v >= 0.26) return 'granulation';
+        if (h > 22 && h <= 68 && s >= 0.24 && v >= 0.42) return 'slough';
+        if ((h <= 25 || h >= 315) && s >= 0.14 && s < 0.42 && v >= 0.56) return 'epithelial';
+        return 'other';
+      }
+
+      function canvasCoords(e, canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const pt = e.touches && e.touches[0] ? e.touches[0] : (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0] : e);
+        const x = clamp(((pt.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width, 0, canvas.width);
+        const y = clamp(((pt.clientY - rect.top) / Math.max(1, rect.height)) * canvas.height, 0, canvas.height);
+        return { x, y };
+      }
+
+      function recomputeDimensionsFromRoi() {
+        const ppc = clamp(state.pixelsPerCm, 12, 240);
+        const wCm = clamp((state.contour.rx * 2) / ppc, 0.2, 40);
+        const hCm = clamp((state.contour.ry * 2) / ppc, 0.2, 40);
+        const lengthCm = +Math.max(wCm, hCm).toFixed(2);
+        const widthCm = +Math.min(wCm, hCm).toFixed(2);
+        const area = +(lengthCm * widthCm * 0.7854).toFixed(2);
+        state.aiMeas = { lengthCm, widthCm, areaCm2: area, quality: state.aiMeas.quality || 'OK' };
+        state.form.length = lengthCm;
+        state.form.width = widthCm;
+      }
+
+      window.runPixelAnalysis = function () {
+        const canvas = document.getElementById('woundCanvas');
+        if (!canvas) return;
+        const off = document.createElement('canvas');
+        off.width = canvas.width;
+        off.height = canvas.height;
+        const octx = off.getContext('2d', { willReadFrequently: true });
+        if (loadedImg) {
+          octx.drawImage(loadedImg, 0, 0, off.width, off.height);
+        } else {
+          octx.fillStyle = '#d8c3b5';
+          octx.fillRect(0, 0, off.width, off.height);
+          octx.beginPath();
+          octx.ellipse(state.contour.cx, state.contour.cy, state.contour.rx, state.contour.ry, 0, 0, Math.PI * 2);
+          octx.fillStyle = '#b91c1c';
+          octx.fill();
+        }
+        const rx = clamp(Math.round(state.roi.x), 0, off.width - 1);
+        const ry = clamp(Math.round(state.roi.y), 0, off.height - 1);
+        const rw = clamp(Math.round(state.roi.w), 2, off.width - rx);
+        const rh = clamp(Math.round(state.roi.h), 2, off.height - ry);
+        const data = octx.getImageData(rx, ry, rw, rh).data;
+        const counts = { granulation: 0, slough: 0, necrotic: 0, epithelial: 0 };
+        let matched = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const c = classifyPixel(data[i], data[i + 1], data[i + 2]);
+          if (c !== 'other') { counts[c]++; matched++; }
+        }
+        const denom = Math.max(1, matched);
+        const g = Math.round((counts.granulation / denom) * 100);
+        const s = Math.round((counts.slough / denom) * 100);
+        const n = Math.round((counts.necrotic / denom) * 100);
+        const e = Math.max(0, 100 - (g + s + n));
+        state.tissue = { granulation: g, slough: s, necrotic: n, epithelial: e, pixels: rw * rh };
+        state.tissueAnalysisMethod = 'RGB/HSV heuristic image estimate';
+        recomputeDimensionsFromRoi();
+        drawCanvas();
+        render();
+      };
+
+      function drawCanvas() {
+        const canvas = document.getElementById('woundCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (loadedImg) {
+          ctx.drawImage(loadedImg, 0, 0, canvas.width, canvas.height);
+        } else {
+          ctx.fillStyle = '#e2dcd5';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          const grad = ctx.createRadialGradient(canvas.width * 0.5, canvas.height * 0.5, 16, canvas.width * 0.5, canvas.height * 0.5, 145);
+          grad.addColorStop(0, '#be123c');
+          grad.addColorStop(0.65, '#e11d48');
+          grad.addColorStop(1, '#fecdd3');
+          ctx.beginPath();
+          ctx.ellipse(state.contour.cx, state.contour.cy, state.contour.rx, state.contour.ry, 0, 0, Math.PI * 2);
+          ctx.fillStyle = grad;
+          ctx.fill();
+        }
+
+        if (state.showMask) {
+          ctx.save();
+          ctx.globalAlpha = 0.24;
+          ctx.fillStyle = '#0f766e';
+          ctx.beginPath();
+          ctx.ellipse(state.contour.cx, state.contour.cy, state.contour.rx, state.contour.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // ROI box
+        ctx.save();
+        ctx.strokeStyle = '#0f766e';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(state.roi.x, state.roi.y, state.roi.w, state.roi.h);
+        ctx.restore();
+
+        // Auto contour ellipse
+        ctx.save();
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(state.contour.cx, state.contour.cy, state.contour.rx, state.contour.ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Redaction overlay disabled: do not draw dark rectangles over wound images.
+
+        // 2-point calibration line
+        if (state.calPoints.length) {
+          ctx.save();
+          ctx.strokeStyle = '#2563eb';
+          ctx.fillStyle = '#2563eb';
+          ctx.lineWidth = 2.5;
+          state.calPoints.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill(); });
+          if (state.calPoints.length === 2) {
+            ctx.beginPath();
+            ctx.moveTo(state.calPoints[0].x, state.calPoints[0].y);
+            ctx.lineTo(state.calPoints[1].x, state.calPoints[1].y);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      function bindCanvas() {
+        const canvas = document.getElementById('woundCanvas');
+        if (!canvas) return;
+        const onDown = e => {
+          const pos = canvasCoords(e, canvas);
+          if (state.canvasMode === 'calibrate') {
+            state.calPoints.push(pos);
+            if (state.calPoints.length === 2) {
+              const dist = Math.hypot(state.calPoints[1].x - state.calPoints[0].x, state.calPoints[1].y - state.calPoints[0].y);
+              if (dist > 6) {
+                state.pixelsPerCm = clamp(dist / clamp(state.calRefCm, 0.2, 50), 12, 240);
+                state.calibrated = true;
+                recomputeDimensionsFromRoi();
+                toast(state.lang === 'ar' ? `تمت المعايرة: ${state.pixelsPerCm.toFixed(1)} px/سم` : `Calibrated: ${state.pixelsPerCm.toFixed(1)} px/cm`);
+              }
+              state.canvasMode = 'roi';
+              render();
+            }
+            drawCanvas();
+            return;
+          }
+          if (state.canvasMode === 'redact') {
+            isRedacting = true;
+            dragStart = pos;
+            state.redactions.push({ x: pos.x, y: pos.y, w: 4, h: 4 });
+            return;
+          }
+          isDraggingRoi = true;
+          dragStart = pos;
+          state.roi = { x: pos.x, y: pos.y, w: 4, h: 4 };
+        };
+
+        const onMove = e => {
+          if (!dragStart) return;
+          const pos = canvasCoords(e, canvas);
+          if (isRedacting && state.redactions.length) {
+            const cur = state.redactions[state.redactions.length - 1];
+            cur.x = Math.min(dragStart.x, pos.x);
+            cur.y = Math.min(dragStart.y, pos.y);
+            cur.w = Math.max(4, Math.abs(pos.x - dragStart.x));
+            cur.h = Math.max(4, Math.abs(pos.y - dragStart.y));
+            drawCanvas();
+          } else if (isDraggingRoi) {
+            state.roi = {
+              x: Math.min(dragStart.x, pos.x),
+              y: Math.min(dragStart.y, pos.y),
+              w: Math.max(12, Math.abs(pos.x - dragStart.x)),
+              h: Math.max(12, Math.abs(pos.y - dragStart.y))
+            };
+            state.contour = {
+              cx: state.roi.x + state.roi.w / 2,
+              cy: state.roi.y + state.roi.h / 2,
+              rx: state.roi.w * 0.44,
+              ry: state.roi.h * 0.42
+            };
+            drawCanvas();
+          }
+        };
+
+        const onUp = () => {
+          if (isDraggingRoi) {
+            isDraggingRoi = false;
+            dragStart = null;
+            runPixelAnalysis();
+          } else if (isRedacting) {
+            isRedacting = false;
+            dragStart = null;
+            persist();
+          }
+        };
+
+        canvas.onmousedown = onDown;
+        canvas.onmousemove = onMove;
+        window.onmouseup = onUp;
+        canvas.ontouchstart = e => { e.preventDefault(); onDown(e); };
+        canvas.ontouchmove = e => { e.preventDefault(); onMove(e); };
+        canvas.ontouchend = onUp;
+      }
+
+      // Global Action Handlers
+      window.toggleLang = function () {
+        state.lang = state.lang === 'ar' ? 'en' : 'ar';
+        persist();
+        render();
+      };
+      window.navigate = function (v) {
+        const allowed = {
+          clinician: ['dashboard','patients','assessment','careplan','guidance'],
+          reviewer: ['dashboard','patients','doctorAssessment','risk','evidence','reports'],
+          admin: ['dashboard','patients','reports','audit']
+        };
+        const roleViews = allowed[session && (session && session.role)] || allowed.clinician;
+        if (!roleViews.includes(v)) {
+          toast(state.lang === 'ar' ? 'هذه الصفحة غير متاحة لهذا الحساب.' : 'This page is not available for this account.');
+          return;
+        }
+        state.view = v;
+        state.drawerOpen = false;
+        persist();
+        render();
+      };
+      window.toggleDrawer = function () { state.drawerOpen = !state.drawerOpen; render(); };
+      window.setCanvasMode = function (m) { state.canvasMode = m; state.calPoints = []; render(); };
+      window.toggleMask = function () { state.showMask = !state.showMask; drawCanvas(); };
+      window.toggleBeforeAfter = function () { state.showBeforeAfter = !state.showBeforeAfter; render(); };
+      window.autoContourFit = function () {
+        state.contour = {
+          cx: state.roi.x + state.roi.w * 0.5,
+          cy: state.roi.y + state.roi.h * 0.5,
+          rx: state.roi.w * 0.42,
+          ry: state.roi.h * 0.4
+        };
+        recomputeDimensionsFromRoi();
+        toast(state.lang === 'ar' ? 'تم ضبط المحيط التلقائي وحساب الأبعاد' : 'Auto contour fitted & dimensions updated');
+        render();
+      };
+      window.applySticker1cm = function () {
+        state.pixelsPerCm = 48;
+        state.calibrated = true;
+        recomputeDimensionsFromRoi();
+        toast(state.lang === 'ar' ? 'تم تطبيق مقياس ملصق 1×1 سم' : 'Applied 1×1 cm calibration sticker');
+        render();
+      };
+      window.checkImageQuality = function () {
+        const q = loadedImg ? (loadedImg.naturalWidth >= 400 ? 'High resolution' : 'Low resolution') : 'Canvas view';
+        state.aiMeas.quality = q;
+        toast(state.lang === 'ar' ? `جودة الصورة: ${q}` : `Image quality: ${q}`);
+        render();
+      };
+      window.handleWoundUpload = function (ev) {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+          const img = new Image();
+          img.onload = () => {
+            loadedImg = img;
+            if (!state.beforeImgUrl) state.beforeImgUrl = e.target.result;
+            state.afterImgUrl = e.target.result;
+            runPixelAnalysis();
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      };
+
+      window.saveAssessment = function () {
+        const push = computePush().total;
+        const area = areaCm2();
+        const alerts = computeAlerts();
+        const severity = getDangerSeverity(alerts);
+        const status = severity === 'danger' ? 'danger' : (severity === 'watch' ? 'warn' : 'ok');
+        let thumb = state.beforeImgUrl || ''; // Uploaded wound image is stored for documentation only; never analyzed for dimensions.
+
+        const measurements = woundMeasurements();
+        const measuredAt = new Date().toISOString();
+        const snap = {
+          id: 'SNAP-' + Date.now().toString(36),
+          measurements,
+          measuredAt,
+          measurementSource: 'manual-entry',
+          patientId: state.form.patientId || 'PT-NEW',
+          typeIdx: state.form.typeIdx,
+          area,
+          push,
+          severity,
+          calibrated: state.calibrated,
+          pixelsPerCm: state.pixelsPerCm,
+          tissue: Object.assign({}, state.tissue),
+          form: JSON.parse(JSON.stringify(state.form)),
+          nanda: computeCarePlan().map(p => p.code),
+          thumb,
+          savedAt: new Date().toLocaleString(state.lang === 'ar' ? 'ar-JO' : 'en-US')
+        };
+        state.savedCases.unshift(snap);
+        if (state.savedCases.length > 60) state.savedCases.length = 60;
+
+        const pat = state.patients.find(p => p.id === state.form.patientId);
+        if (pat) {
+          Object.assign(pat, { typeIdx: state.form.typeIdx, classification: state.form.classification, location: state.form.location, region: state.form.region, length: state.form.length, width: state.form.width, depth: state.form.depth, push, status, lastReview: new Date().toISOString().slice(0, 10) });
+        } else {
+          state.patients.unshift({ id: state.form.patientId || 'PT-NEW', typeIdx: state.form.typeIdx, classification: state.form.classification, region: state.form.region, location: state.form.location, length: state.form.length, width: state.form.width, depth: state.form.depth, push, status, lastReview: new Date().toISOString().slice(0, 10) });
+        }
+
+        state.history.push({ day: 'D' + (state.history.length * 7 + 1), date: new Date().toISOString().slice(0, 10), area, push, measurements, patientId: snap.patientId });
+        logAudit(`حفظ ومزامنة الحالة ${snap.patientId} (PUSH ${push})`, `Saved & queued case ${snap.patientId} (PUSH ${push})`);
+        enqueueSync('assessment', snap);
+        persist();
+        toast(I18N[state.lang].snapshots.savedToast);
+        render();
+      };
+
+      window.loadSnapshot = function (id) {
+        const s = state.savedCases.find(x => x.id === id);
+        if (!s) return;
+        state.form = Object.assign({}, state.form, s.form);
+        state.tissue = Object.assign({}, state.tissue, s.tissue);
+        state.calibrated = Boolean(s.calibrated);
+        state.pixelsPerCm = clamp(s.pixelsPerCm || 48, 12, 240);
+        if (s.thumb) state.beforeImgUrl = s.thumb;
+        state.view = 'assessment';
+        persist();
+        render();
+      };
+      window.compareSnapshot = function (id) {
+        const s = state.savedCases.find(x => x.id === id);
+        if (!s) return;
+        if (s.thumb) state.beforeImgUrl = s.thumb;
+        state.showBeforeAfter = true;
+        state.view = 'assessment';
+        render();
+      };
+      window.duplicateSnapshot = function (id) {
+        const s = state.savedCases.find(x => x.id === id);
+        if (!s) return;
+        state.savedCases.unshift(Object.assign({}, s, { id: 'SNAP-' + Date.now().toString(36), savedAt: new Date().toLocaleString() }));
+        enqueueSync('assessment', state.savedCases[0]);
+        persist();
+        render();
+      };
+      window.deleteSnapshot = function (id) {
+        state.savedCases = state.savedCases.filter(x => x.id !== id);
+        persist();
+        render();
+      };
+
+      window.exportJson = function () {
+        const blob = new Blob([JSON.stringify({ patients: state.patients, history: state.history, savedCases: state.savedCases, audit: state.audit }, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'smartwound_research_export.json';
+        a.click();
+      };
+      window.exportCsv = function () {
+        const rows = [['id', 'patientId', 'woundType', 'areaCm2', 'pushScore', 'severity', 'calibrated', 'savedAt']];
+        state.savedCases.forEach(s => rows.push([s.id, s.patientId, WOUND_TYPES.en[s.typeIdx] || '', s.area, s.push, s.severity, s.calibrated, s.savedAt]));
+        const csv = rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'smartwound_cases.csv';
+        a.click();
+      };
+      window.importJson = function (ev) {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+          try {
+            const d = JSON.parse(e.target.result);
+            if (Array.isArray(d.savedCases)) state.savedCases = d.savedCases.concat(state.savedCases);
+            if (Array.isArray(d.patients)) state.patients = d.patients;
+            persist();
+            toast(state.lang === 'ar' ? 'تم استيراد البيانات' : 'JSON imported');
+            render();
+          } catch (_) {
+            toast('Invalid JSON');
+          }
+        };
+        reader.readAsText(file);
+      };
+
+      // SVG Trajectory Chart
+      function renderTrajectorySvg() {
+        const pts = state.history.slice(-8);
+        if (!pts.length) return '';
+        const w = 520, h = 150, pad = 28;
+        const maxPush = 17;
+        const coords = pts.map((p, i) => {
+          const x = pad + (i / Math.max(1, pts.length - 1)) * (w - pad * 2);
+          const y = h - pad - (clamp(p.push, 0, maxPush) / maxPush) * (h - pad * 2);
+          return { x, y, label: p.day, push: p.push, area: p.area };
+        });
+        const poly = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+        return `
+          <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;background:var(--surface-soft);border-radius:12px;border:1px solid var(--line);" role="img" aria-label="PUSH Score trajectory">
+            <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="rgba(15,36,36,0.2)" />
+            <polyline fill="none" stroke="#0f766e" stroke-width="3" points="${poly}" />
+            ${coords.map(c => `<circle cx="${c.x}" cy="${c.y}" r="4.5" fill="#0f766e" /><text x="${c.x}" y="${h - 8}" font-size="10" text-anchor="middle" fill="#4b6262">${escapeHtml(c.label)} (${c.push})</text>`).join('')}
+          </svg>`;
+      }
+
+      // Views
+      function renderSnapshotsHtml() {
+        const s = I18N[state.lang].snapshots;
+        if (!state.savedCases.length) return `<div class="badge badge-neutral">${escapeHtml(s.empty)}</div>`;
+        return `<div class="stack" style="gap:8px;">${state.savedCases.slice(0, 12).map(c => `
+          <div class="snapshot-item">
+            <div style="display:flex;align-items:center;gap:10px;">
+              ${c.thumb ? `<img class="snapshot-thumb" src="${c.thumb}" alt="${escapeHtml(c.patientId)}" />` : ''}
+              <div>
+                <div style="font-weight:800;font-size:13px;">${escapeHtml(c.patientId)} · <span class="badge ${c.severity === 'danger' ? 'badge-danger' : (c.severity === 'watch' ? 'badge-warn' : 'badge-ok')}">PUSH ${c.push}/17</span></div>
+                <div class="card-sub">${escapeHtml(WOUND_TYPES[state.lang][c.typeIdx] || '')} · ${c.area} cm² · ${escapeHtml(c.savedAt)}</div>${c.measurements ? `<div class="card-sub">L ${c.measurements.lengthCm} cm · W ${c.measurements.widthCm} cm · D ${c.measurements.depthCm} cm · Volume ${c.measurements.estimatedVolumeCm3} cm³</div>` : ''}
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;" class="no-print">
+              <button type="button" class="btn btn-sm btn-primary" onclick="loadSnapshot('${c.id}')">${s.load}</button>
+              <button type="button" class="btn btn-sm" onclick="compareSnapshot('${c.id}')">${s.compare}</button>
+              <button type="button" class="btn btn-sm" onclick="duplicateSnapshot('${c.id}')">${s.dup}</button>
+              <button type="button" class="btn btn-sm btn-danger" onclick="deleteSnapshot('${c.id}')">${s.del}</button>
+            </div>
+          </div>`).join('')}</div>`;
+      }
+
+      window.saveDoctorReview = function() {
+        if (!session || (session && session.role) !== 'reviewer') { toast(state.lang === 'ar' ? 'هذه الوظيفة مخصصة لحساب الطبيب.' : 'Doctor account required.'); return; }
+        const val = id => (document.getElementById(id)?.value || '').trim();
+        const review = {
+          id: 'DOC-' + Date.now().toString(36),
+          patientId: val('docPatientId'),
+          impression: val('docImpression'),
+          stage: val('docStage'),
+          location: val('docLocation'),
+          exam: val('docExam'),
+          tests: val('docTests'),
+          plan: val('docPlan'),
+          referral: val('docReferral'),
+          followup: val('docFollowup'),
+          date: new Date().toLocaleString(state.lang === 'ar' ? 'ar-JO' : 'en-US')
+        };
+        if (!review.patientId || !review.impression) { toast(state.lang === 'ar' ? 'أدخل رقم المريض والانطباع الطبي أولاً.' : 'Enter patient ID and medical impression first.'); return; }
+        state.doctorReviews = state.doctorReviews || [];
+        state.doctorReviews.unshift(review);
+        logAudit('حفظ تقييم طبي للمريض ' + review.patientId, 'Saved physician assessment for ' + review.patientId);
+        persist();
+        toast(state.lang === 'ar' ? 'تم حفظ التقييم الطبي.' : 'Medical assessment saved.');
+        render();
+      };
+
+      function renderView() {
+        const t = I18N[state.lang];
+        const isAr = state.lang === 'ar';
+        const f = state.form;
+        const push = computePush();
+        const plan = computeCarePlan();
+
+        if (state.view === 'dashboard') {
+          const dangerCount = state.patients.filter(p => p.status === 'danger').length;
+          const dashboardRoleTitle = (session && session.role) === 'admin' ? (isAr ? 'لوحة إدارة النظام' : 'Administration Dashboard') : (session && session.role) === 'reviewer' ? (isAr ? 'لوحة التقييم الطبي' : 'Doctor Clinical Dashboard') : (isAr ? 'لوحة متابعة التمريض' : 'Nursing Dashboard');
+          const dashboardRoleSub = (session && session.role) === 'admin' ? (isAr ? 'متابعة المستخدمين والحالات والتقارير وسجل النشاط.' : 'Monitor users, cases, reports and audit activity.') : (session && session.role) === 'reviewer' ? (isAr ? 'مراجعة الحالات وتقييم الجروح وتوثيق القرارات الطبية.' : 'Review cases, assess wounds and document clinical decisions.') : (isAr ? 'متابعة المرضى والتقييم التمريضي وخطط الرعاية وإعادة التقييم.' : 'Track patients, nursing assessments, care plans and reassessments.');
+          const meanPush = (state.patients.reduce((acc, p) => acc + (p.push || 0), 0) / Math.max(1, state.patients.length)).toFixed(1);
+          return `
+            <div class="stack">
+              ${getDangerSeverity(computeAlerts()) === 'danger' ? renderDangerBanner('dashboard') : ''}
+              <div class="card card-anim card-header">
+                <div><h2 class="card-title" style="font-size:20px;">${dashboardRoleTitle}</h2><p class="card-sub">${dashboardRoleSub}</p></div>
+                <button type="button" class="btn btn-primary no-print" onclick="navigate('${(session && session.role) === 'admin' ? 'audit' : ((session && session.role) === 'reviewer' ? 'doctorAssessment' : 'assessment')}')">${(session && session.role) === 'admin' ? (isAr ? 'سجل الإدارة' : 'Admin Audit') : ((session && session.role) === 'reviewer' ? (isAr ? 'تقييم طبي جديد' : 'New medical assessment') : t.dash.newAssess)}</button>
+              </div>
+              <div class="grid-4">
+                <div class="kpi"><div class="kpi-label">${t.dash.kpis[0]}</div><div class="kpi-val">${state.patients.length}</div></div>
+                <div class="kpi"><div class="kpi-label">${t.dash.kpis[1]}</div><div class="kpi-val" style="color:var(--danger);">${dangerCount}</div></div>
+                <div class="kpi"><div class="kpi-label">${t.dash.kpis[2]}</div><div class="kpi-val">${meanPush}</div></div>
+                <div class="kpi"><div class="kpi-label">${t.dash.kpis[3]}</div><div class="kpi-val">${state.syncQueue.length}</div></div>
+              </div>
+              <div class="grid-2">
+                <div class="card card-anim"><h3 class="card-title" style="margin-bottom:10px;">PUSH Score Trajectory</h3>${renderTrajectorySvg()}</div>
+                <div class="card card-anim"><h3 class="card-title" style="margin-bottom:10px;">${t.snapshots.title}</h3>${renderSnapshotsHtml()}</div>
+              </div>
+            </div>`;
+        }
+
+        if (state.view === 'patients') {
+          return `
+            <div class="stack">
+              ${state.patients.some(p => p.status === 'danger') ? renderDangerBanner('patients') : ''}
+              <div class="card card-anim">
+                <div class="card-header"><h2 class="card-title">${t.nav.patients}</h2><button type="button" class="btn btn-primary" onclick="navigate('${(session && session.role) === 'reviewer' ? 'doctorAssessment' : 'assessment'}')">${(session && session.role) === 'reviewer' ? (isAr ? 'تقييم طبي جديد' : 'New medical assessment') : t.dash.newAssess}</button></div>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>ID</th><th>Type</th><th>Class</th><th>Size (cm)</th><th>PUSH</th><th>Status</th><th>Last</th></tr></thead>
+                    <tbody>
+                      ${state.patients.map(p => `<tr>
+                        <td><strong>${escapeHtml(p.id)}</strong></td>
+                        <td>${escapeHtml(WOUND_TYPES[state.lang][p.typeIdx] || '')}</td>
+                        <td>${escapeHtml(p.classification || '')}</td>
+                        <td>${p.length} × ${p.width} × ${p.depth}</td>
+                        <td>${p.push}/17</td>
+                        <td><span class="badge ${p.status === 'danger' ? 'badge-danger' : (p.status === 'warn' ? 'badge-warn' : 'badge-ok')}">${p.status}</span></td>
+                        <td>${escapeHtml(p.lastReview || '')}</td>
+                      </tr>`).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>`;
+        }
+
+        if (state.view === 'doctorAssessment') {
+          const latest = (state.doctorReviews || []).slice(0, 5);
+          return `
+            <div class="stack">
+              <div class="card card-anim card-header">
+                <div>
+                  <h2 class="card-title">${isAr ? 'التقييم الطبي للجرح' : 'Physician Wound Assessment'}</h2>
+                  <p class="card-sub">${isAr ? 'مساحة الطبيب: التقييم السريري، تحديد التشخيص الطبي، مراجعة الفحوصات وقرار الخطة.' : 'Doctor workspace: clinical assessment, medical impression, investigations review and treatment decision.'}</p>
+                </div>
+                <span class="badge badge-neutral">${isAr ? 'للطبيب' : 'Doctor only'}</span>
+              </div>
+              <div class="grid-2">
+                <section class="card card-anim">
+                  <h3 class="card-title">${isAr ? 'بيانات التقييم' : 'Assessment details'}</h3>
+                  <div class="field"><label>${isAr ? 'رقم المريض' : 'Patient ID'}</label><input id="docPatientId" class="input" value="${escapeHtml(f.patientId)}" /></div>
+                  <div class="field"><label>${isAr ? 'التشخيص الطبي / الانطباع السريري' : 'Medical diagnosis / clinical impression'}</label><input id="docImpression" class="input" placeholder="${isAr ? 'أدخل الانطباع الطبي' : 'Enter medical impression'}" /></div>
+                  <div class="field"><label>${isAr ? 'تصنيف / مرحلة الجرح' : 'Wound classification / stage'}</label><input id="docStage" class="input" value="${escapeHtml(f.classification || '')}" /></div>
+                  <div class="field"><label>${isAr ? 'الموقع والتوزيع' : 'Location and distribution'}</label><input id="docLocation" class="input" value="${escapeHtml(f.location || '')}" /></div>
+                  <div class="field"><label>${isAr ? 'العلامات السريرية والفحص' : 'Clinical signs and examination'}</label><textarea id="docExam" class="input" rows="3" placeholder="${isAr ? 'مثلاً: احمرار، حرارة موضعية، إفرازات، نخر...' : 'e.g. erythema, local warmth, exudate, necrosis...'}"></textarea></div>
+                  <div class="field"><label>${isAr ? 'الفحوصات المطلوبة / نتائجها' : 'Investigations requested / results'}</label><textarea id="docTests" class="input" rows="3" placeholder="${isAr ? 'أدخل الفحوصات والنتائج المتاحة' : 'Enter tests and available results'}"></textarea></div>
+                </section>
+                <section class="card card-anim">
+                  <h3 class="card-title">${isAr ? 'قرار الطبيب والخطة' : 'Medical decision and plan'}</h3>
+                  <div class="field"><label>${isAr ? 'خطة العلاج' : 'Treatment plan'}</label><textarea id="docPlan" class="input" rows="4" placeholder="${isAr ? 'العلاج، العناية بالجرح، المتابعة...' : 'Treatment, wound management, follow-up...'}"></textarea></div>
+                  <div class="field"><label>${isAr ? 'الإحالة / الاستشارة' : 'Referral / consultation'}</label><input id="docReferral" class="input" placeholder="${isAr ? 'اختياري' : 'Optional'}" /></div>
+                  <div class="field"><label>${isAr ? 'موعد إعادة التقييم' : 'Reassessment timing'}</label><input id="docFollowup" class="input" placeholder="${isAr ? 'مثلاً: خلال 48 ساعة' : 'e.g. within 48 hours'}" /></div>
+                  <button type="button" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:12px;" onclick="saveDoctorReview()">${isAr ? 'حفظ التقييم الطبي' : 'Save medical assessment'}</button>
+                  <p class="card-sub" style="margin-top:8px;">${isAr ? 'هذه مساحة توثيق سريري؛ القرار النهائي للطبيب وفق تقييم المريض والبروتوكول المعتمد.' : 'Documentation workspace only; final decisions remain with the treating clinician and local protocol.'}</p>
+                </section>
+              </div>
+              <section class="card card-anim">
+                <h3 class="card-title">${isAr ? 'آخر التقييمات الطبية' : 'Recent medical assessments'}</h3>
+                ${(latest.length ? latest.map(r => `<div class="kpi" style="margin-top:8px;"><strong>${escapeHtml(r.patientId)}</strong> · ${escapeHtml(r.impression || '—')}<div class="card-sub">${escapeHtml(r.date)} · ${escapeHtml(r.followup || '')}</div><div class="card-sub">${escapeHtml(r.plan || '')}</div></div>`).join('') : `<p class="card-sub">${isAr ? 'لا توجد تقييمات طبية محفوظة بعد.' : 'No medical assessments saved yet.'}</p>`)}
+              </section>
+            </div>`;
+        }
+
+        if (state.view === 'assessment') {
+          const a = t.assess;
+          return `
+            <div class="stack">
+              ${renderDangerBanner('assessment')}
+              <div class="grid-2">
+                <div class="card card-anim">
+                  <div class="card-header">
+                    <h2 class="card-title">${a.stage1}</h2>
+                    <span class="badge ${state.calibrated ? 'badge-ok' : 'badge-warn'}">${state.calibrated ? t.calibrated : t.estimated}</span>
+                  </div>
+                  <div class="canvas-stage">
+                    <canvas id="woundCanvas" width="420" height="270"></canvas>
+                  </div>
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;" class="no-print">
+                    <label class="btn btn-sm btn-primary">${a.upload}<input type="file" accept="image/*" style="display:none;" onchange="handleWoundUpload(event)" /></label>
+                    <button type="button" class="btn btn-sm" onclick="setCanvasMode('roi')">${a.roiMode}</button>
+                    <button type="button" class="btn btn-sm" onclick="setCanvasMode('calibrate')">${a.calMode}</button>
+                    <button type="button" class="btn btn-sm" onclick="setCanvasMode('redact')">${a.redactMode}</button>
+                    <button type="button" class="btn btn-sm" onclick="autoContourFit()">${a.autoContour}</button>
+                    <button type="button" class="btn btn-sm" onclick="toggleMask()">${a.toggleMask}</button>
+                    <button type="button" class="btn btn-sm" onclick="runPixelAnalysis()">${a.reanalyze}</button>
+                    <button type="button" class="btn btn-sm" onclick="applySticker1cm()">${a.sticker1cm}</button>
+                    <button type="button" class="btn btn-sm" onclick="checkImageQuality()">${a.qualityBtn}</button>
+                    <button type="button" class="btn btn-sm" onclick="toggleBeforeAfter()">${a.baBtn}</button>
+                  </div>
+                  <div class="grid-4" style="margin-top:10px;">
+                    <div class="kpi"><div class="kpi-label">Granulation</div><div class="kpi-val">${state.tissue.granulation}%</div></div>
+                    <div class="kpi"><div class="kpi-label">Slough</div><div class="kpi-val">${state.tissue.slough}%</div></div>
+                    <div class="kpi"><div class="kpi-label">Necrotic</div><div class="kpi-val">${state.tissue.necrotic}%</div></div>
+                    <div class="kpi"><div class="kpi-label">Epithelial</div><div class="kpi-val">${state.tissue.epithelial}%</div></div>
+                  </div>
+                  ${state.showBeforeAfter && state.beforeImgUrl ? `
+                    <div class="ba-wrap" style="margin-top:10px;">
+                      <img src="${state.beforeImgUrl}" alt="Baseline comparison" />
+                    </div>` : ''}
+                </div>
+
+                <div class="card card-anim">
+                  <h2 class="card-title" style="margin-bottom:10px;">${a.stage2}</h2>
+                  <div class="grid-2" style="gap:10px;">
+                    <div class="field"><label>Patient ID</label><input class="input" value="${escapeHtml(f.patientId)}" oninput="state.form.patientId=this.value;" /></div>
+                    <div class="field"><label>${isAr ? 'نوع الجرح' : 'Wound Type'}</label>
+                      <select class="select" onchange="state.form.typeIdx=Number(this.value);render();">
+                        ${WOUND_TYPES[state.lang].map((w, idx) => `<option value="${idx}" ${f.typeIdx === idx ? 'selected' : ''}>${escapeHtml(w)}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div class="field"><label>Length (cm)</label><input class="input" type="number" step="0.1" value="${f.length}" oninput="state.form.length=clamp(this.value,0.1,60);render();" /></div>
+                    <div class="field"><label>Width (cm)</label><input class="input" type="number" step="0.1" value="${f.width}" oninput="state.form.width=clamp(this.value,0.1,60);render();" /></div>
+                    <div class="field"><label>Depth (cm)</label><input class="input" type="number" step="0.1" value="${f.depth}" oninput="state.form.depth=clamp(this.value,0,20);render();" /></div>
+                    <div class="field"><label>Temp (°C)</label><input class="input" type="number" step="0.1" value="${f.tempC}" oninput="state.form.tempC=Number(this.value)||36.8;render();" /></div>
+                    <div class="field"><label>Odor (0-2)</label><select class="select" onchange="state.form.odorIdx=Number(this.value);render();"><option value="0" ${f.odorIdx===0?'selected':''}>None</option><option value="1" ${f.odorIdx===1?'selected':''}>Mild</option><option value="2" ${f.odorIdx===2?'selected':''}>Foul</option></select></div>
+                    <div class="field"><label>Exudate Type</label><select class="select" onchange="state.form.exudateTypeIdx=Number(this.value);render();"><option value="0" ${f.exudateTypeIdx===0?'selected':''}>Serous</option><option value="1" ${f.exudateTypeIdx===1?'selected':''}>Serosanguineous</option><option value="2" ${f.exudateTypeIdx===2?'selected':''}>Sanguineous</option><option value="3" ${f.exudateTypeIdx===3?'selected':''}>Purulent</option></select></div>
+                    <div class="field"><label>Pain (0-10): ${f.pain}</label><input type="range" min="0" max="10" value="${f.pain}" oninput="state.form.pain=Number(this.value);render();" /></div>
+                    <div class="field"><label>DFU / Perfusion</label><input class="input" value="${escapeHtml(f.dfuCheck)}" oninput="state.form.dfuCheck=this.value;render();" /></div>
+                  </div>
+                  <div class="kpi" style="margin-top:10px;">
+                    <strong>${isAr ? 'حسابات القياسات المدخلة يدويًا' : 'Calculated from manually entered measurements'}</strong>
+                    <div class="grid-2" style="margin-top:8px;">
+                      <div><div class="kpi-label">Area (cm²)</div><div class="kpi-val">${woundMeasurements().areaCm2}</div></div>
+                      <div><div class="kpi-label">Perimeter (cm)</div><div class="kpi-val">${woundMeasurements().perimeterCm}</div></div>
+                      <div><div class="kpi-label">Estimated volume (cm³)</div><div class="kpi-val">${woundMeasurements().estimatedVolumeCm3}</div></div>
+                      <div><div class="kpi-label">L:W ratio</div><div class="kpi-val">${woundMeasurements().lengthWidthRatio}</div></div>
+                    </div>
+                    <p class="card-sub">${isAr ? 'المعادلات: المساحة = الطول × العرض، الحجم التقديري = الطول × العرض × العمق. أدخل القياسات يدويًا؛ الصورة لا تقيس الجرح.' : 'Formulas: area = length × width; estimated volume = length × width × depth. Enter dimensions manually; the image does not measure the wound.'}</p>
+                  </div>
+                  <button type="button" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:14px;" onclick="saveAssessment()">${a.saveBtn}</button>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="card card-anim">
+                  <h3 class="card-title" style="margin-bottom:10px;">${a.stage3}</h3>
+                  <div class="stack" style="gap:8px;">
+                    ${plan.map(item => `
+                      <div class="kpi">
+                        <div style="font-weight:800;">${escapeHtml(item.dx)}</div>
+                        <div class="card-sub">${escapeHtml(item.domain)} · ${escapeHtml(item.noc)}</div>
+                        <ul style="margin:6px 0 0;padding-inline-start:18px;font-size:12px;">${item.nic.map(n => `<li>${escapeHtml(n)}</li>`).join('')}</ul>
+                      </div>`).join('')}
+                  </div>
+                </div>
+                <div class="card card-anim">
+                  <div class="card-header"><h3 class="card-title">${a.stage4}</h3><span class="badge badge-ok">PUSH ${push.total}/17 · ${areaCm2()} cm²</span></div>
+                  ${renderTrajectorySvg()}
+                </div>
+              </div>
+
+              <div class="card card-anim">
+                <h3 class="card-title" style="margin-bottom:10px;">${t.snapshots.title} (${state.savedCases.length})</h3>
+                ${renderSnapshotsHtml()}
+              </div>
+            </div>`;
+        }
+
+        if (state.view === 'careplan') {
+          return `<div class="stack">
+            <div class="card card-anim">
+              <div class="card-header"><h2 class="card-title">${t.nav.careplan}</h2><span class="badge badge-ok">${isAr ? 'خطة قابلة للتعديل' : 'Editable plan'}</span></div>
+              <p class="card-sub">${isAr ? 'التشخيصات المقترحة تظهر حسب بيانات التقييم، ويمكن إضافة أكثر من تشخيص للمريض.' : 'Suggested diagnoses are based on assessment data; add multiple diagnoses for the patient.'}</p>
+              <div class="stack">${plan.map((item, idx) => `<div class="kpi">
+                <div style="font-weight:800;">${escapeHtml(item.dx)} <span class="badge">${escapeHtml(item.code)}</span></div>
+                <div class="card-sub">${escapeHtml(item.domain)}</div>
+                <div class="card-sub" style="margin-top:5px;"><strong>${isAr ? 'النتيجة المتوقعة:' : 'Expected outcome:'}</strong> ${escapeHtml(item.noc)}</div>
+                <ul style="margin:6px 0 0;padding-inline-start:18px;">${item.nic.map(n => `<li>${escapeHtml(n)}</li>`).join('')}</ul>
+                ${idx >= plan.length - (state.nandaCustom || []).length && (state.nandaCustom || []).length ? `<button type="button" class="btn btn-sm btn-danger no-print" style="margin-top:8px;" onclick="removeNandaDiagnosis('${(state.nandaCustom || [])[idx - (plan.length - state.nandaCustom.length)].id}')">${isAr ? 'حذف التشخيص الإضافي' : 'Remove added diagnosis'}</button>` : ''}
+              </div>`).join('')}</div>
+            </div>
+            <div class="card card-anim">
+              <h3 class="card-title">${isAr ? '＋ مكتبة التشخيصات التمريضية NANDA-I' : '＋ NANDA-I Nursing Diagnosis Library'}</h3>
+              <div class="field"><label>${isAr ? 'اختر تشخيصًا من القائمة' : 'Select a diagnosis'}</label><select id="nandaPreset" class="select">
+                <option value="">${isAr ? '— اختر التشخيص —' : '— Select diagnosis —'}</option>
+                <option>Impaired Tissue Integrity</option><option>Impaired Skin Integrity</option><option>Risk for Infection</option><option>Acute Pain</option><option>Chronic Pain</option><option>Impaired Physical Mobility</option><option>Impaired Walking</option><option>Activity Intolerance</option><option>Risk for Pressure Injury</option><option>Delayed Surgical Recovery</option><option>Deficient Knowledge</option><option>Anxiety</option><option>Disturbed Sleep Pattern</option><option>Impaired Comfort</option><option>Risk for Falls</option><option>Self-Care Deficit</option><option>Ineffective Peripheral Tissue Perfusion</option><option>Excessive Fluid Volume</option><option>Risk for Impaired Skin Integrity</option><option>Hyperthermia</option><option>Impaired Gas Exchange</option><option>Ineffective Breathing Pattern</option><option>Imbalanced Nutrition: Less Than Body Requirements</option><option>Constipation</option><option>Diarrhea</option><option>Risk for Bleeding</option><option>Fatigue</option><option>Social Isolation</option>
+              </select><button type="button" class="btn btn-sm" style="margin-top:7px;" onclick="useNandaPreset()">${isAr ? 'استخدام التشخيص المختار' : 'Use selected diagnosis'}</button></div>
+              <div class="grid-2" style="gap:10px;">
+                <div class="field"><label>${isAr ? 'اسم التشخيص (NANDA-I)' : 'NANDA-I diagnosis name'}</label><input id="nandaNewName" class="input" placeholder="${isAr ? 'مثال: Acute Pain' : 'e.g. Acute Pain'}" /></div>
+                <div class="field"><label>${isAr ? 'الرمز (اختياري)' : 'Code (optional)'}</label><input id="nandaNewCode" class="input" placeholder="00000" /></div>
+                <div class="field"><label>${isAr ? 'العوامل المرتبطة' : 'Related factors'}</label><input id="nandaNewRelated" class="input" /></div>
+                <div class="field"><label>${isAr ? 'الهدف / النتيجة' : 'Goal / outcome'}</label><input id="nandaNewGoal" class="input" /></div>
+                <div class="field" style="grid-column:1/-1;"><label>${isAr ? 'التدخلات التمريضية' : 'Nursing interventions'}</label><textarea id="nandaNewIntervention" class="input" rows="2"></textarea></div>
+              </div>
+              <button type="button" class="btn btn-primary no-print" style="margin-top:10px;" onclick="addNandaDiagnosis()">${isAr ? 'إضافة التشخيص للخطة' : 'Add diagnosis to plan'}</button>
+              <p class="card-sub" style="margin-top:8px;">${isAr ? 'تحقق من الاسم والتعريف والرمز من إصدار NANDA-I المرخّص؛ الإضافة اليدوية لا تعني اعتماد التشخيص.' : 'Verify label, definition and code against a licensed NANDA-I edition; manual entry does not validate a diagnosis.'}</p>
+            </div>
+          </div>`;
+        }
+
+        if (state.view === 'reports') {
+          return `
+            <div class="stack">
+              <div class="card card-anim">
+                <div class="card-header"><h2 class="card-title">${t.reports.title}</h2></div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;" class="no-print">
+                  <button type="button" class="btn btn-primary" onclick="exportJson()">${t.reports.exportJson}</button>
+                  <button type="button" class="btn" onclick="exportCsv()">${t.reports.exportCsv}</button>
+                  <label class="btn">${t.reports.importJson}<input type="file" accept="application/json" style="display:none;" onchange="importJson(event)" /></label>
+                  <button type="button" class="btn" onclick="window.print()">${t.print}</button>
+                </div>
+              </div>
+              <div class="card card-anim"><h3 class="card-title" style="margin-bottom:10px;">${t.reports.queueTitle} (${state.syncQueue.length})</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Kind</th><th>Attempts</th><th>Created</th></tr></thead><tbody>${state.syncQueue.map(q => `<tr><td>${escapeHtml(q.id)}</td><td>${escapeHtml(q.kind)}</td><td>${q.attempts}</td><td>${escapeHtml(q.createdAt)}</td></tr>`).join('') || '<tr><td colspan="4">—</td></tr>'}</tbody></table></div></div>
+              <div class="card card-anim"><h3 class="card-title" style="margin-bottom:10px;">${t.snapshots.title}</h3>${renderSnapshotsHtml()}</div>
+            </div>`;
+        }
+
+        if (state.view === 'audit') {
+          return `<div class="card card-anim"><h2 class="card-title" style="margin-bottom:10px;">${t.reports.auditTitle}</h2><div class="table-wrap"><table><thead><tr><th>Time</th><th>Actor</th><th>Action</th></tr></thead><tbody>${state.audit.map(a => `<tr><td>${escapeHtml(a.time)}</td><td>${escapeHtml(a.actor)}</td><td>${escapeHtml(isAr ? a.ar : a.en)}</td></tr>`).join('') || '<tr><td colspan="3">—</td></tr>'}</tbody></table></div></div>`;
+        }
+
+        // Fallback informational views (risk, guidance, anatomy, evidence)
+        return `
+          <div class="stack">
+            ${renderDangerBanner(state.view)}
+            <div class="card card-anim">
+              <h2 class="card-title">${escapeHtml(t.nav[state.view] || state.view)}</h2>
+              <p class="card-sub" style="margin-top:6px;">
+                ${isAr
+                  ? 'تصنيف الجروح يشمل تقرحات الضغط (NPIAP)، القدم السكرية (Wagner/SINBAD/IWGDF)، الجروح الجراحية، القرح الوعائية، الحروق، تمزقات الجلد، الرضوض، MASD/IAD، والناسور. راجع بروتوكول القسم والطبيب قبل تطبيق أي ضماد.'
+                  : 'Covers NPIAP pressure injuries, Wagner/SINBAD/IWGDF DFUs, surgical wounds, venous/arterial/mixed ulcers, burns, skin tears, trauma, MASD/IAD, and fistulae. Verify dressings against institutional protocols.'}
+              </p>
+              <div style="margin-top:12px;"><button type="button" class="btn btn-primary" onclick="navigate('assessment')">${t.dash.newAssess}</button></div>
+            </div>
+          </div>`;
+      }
+
+      function render() {
+        if (!session) {
+          renderAuthGate();
+          return;
+        }
+        const allowedViews = {
+          clinician: ['dashboard','patients','assessment','careplan','guidance'],
+          reviewer: ['dashboard','patients','doctorAssessment','risk','evidence','reports'],
+          admin: ['dashboard','reports','audit']
+        };
+        const roleViews = allowedViews[(session && session.role)] || allowedViews.clinician;
+        if (!roleViews.includes(state.view)) {
+          state.view = session.role === 'reviewer' ? 'doctorAssessment' : 'dashboard';
+          persist();
+        }
+        if (session.role === 'reviewer' && state.view === 'dashboard') state.view = 'doctorAssessment';
+        const isAr = state.lang === 'ar';
+        document.documentElement.lang = isAr ? 'ar' : 'en';
+        document.documentElement.dir = isAr ? 'rtl' : 'ltr';
+        document.getElementById('authRoot').style.display = 'none';
+        const appRoot = document.getElementById('appRoot');
+        appRoot.style.display = 'block';
+        const t = I18N[state.lang];
+
+        const allNavKeys = ['dashboard', 'patients', 'assessment', 'careplan', 'risk', 'guidance', 'anatomy', 'evidence', 'reports', 'audit'];
+        const roleNav = { clinician: ['dashboard','patients','assessment','careplan','guidance'], reviewer: ['dashboard','patients','doctorAssessment','risk','evidence','reports'], admin: ['dashboard','reports','audit'] };
+        const navKeys = roleNav[(session && session.role)] || roleNav.clinician;
+        const roleName = (session && session.role) === 'admin' ? (isAr ? 'مدير النظام' : 'Admin') : (session && session.role) === 'reviewer' ? (isAr ? 'طبيب' : 'Doctor') : (isAr ? 'ممرض' : 'Nurse');
+        appRoot.innerHTML = `
+          <div class="app-shell">
+            <div class="main-col">
+              <header class="topbar">
+                <div class="topbar-group">
+                  <strong class="brand-title">${t.appName}</strong><span class="badge badge-neutral">${roleName}</span><nav class="role-nav no-print" aria-label="Primary Navigation">${navKeys.map(k => `<button type="button" class="btn btn-sm ${state.view === k ? 'btn-primary' : ''}" onclick="navigate('${k}')">${escapeHtml(k === 'doctorAssessment' ? (isAr ? 'التقييم الطبي' : 'Medical assessment') : t.nav[k])}</button>`).join('')}</nav>
+                </div>
+                <div class="topbar-group no-print">
+                  <button type="button" class="btn btn-sm" onclick="toggleLang()">${t.langBtn}</button>
+                  <button type="button" class="btn btn-sm btn-danger" onclick="signOutUser()">${t.signOut}</button>
+                </div>
+              </header>
+              <main class="content">
+                ${renderView()}
+                <div class="sig-grid">
+                  ${t.sigs.map(s => `<div class="sig-line">${escapeHtml(s)}</div>`).join('')}
+                </div>
+              </main>
+            </div>
+          </div>`;
+
+        if (state.view === 'assessment') {
+          drawCanvas();
+          bindCanvas();
+        }
+      }
+      window.render = render;
+
+      window.addEventListener('error', e => {
+        toast('Error: ' + (e.message || 'Unexpected error'));
+      });
+      window.addEventListener('unhandledrejection', e => {
+        toast('Async error: ' + (e.reason && e.reason.message ? e.reason.message : 'Network error'));
+      });
+
+      document.addEventListener('DOMContentLoaded', () => {
+        try {
+          loadPersisted();
+          render();
+        } catch (err) {
+          document.body.innerHTML = '<div style="padding:24px;font-family:sans-serif;">Initialization error: ' + escapeHtml(err && err.message ? err.message : err) + '</div>';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

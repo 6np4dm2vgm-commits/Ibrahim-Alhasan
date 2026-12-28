@@ -270,6 +270,7 @@
       const STORAGE_KEY = 'smartwound_ai_suite_v4';
       const DB_CFG_KEY = 'smartwound_ai_db_cfg_v1';
       const SESSION_KEY = 'smartwound_ai_session_v1';
+      const USERS_KEY = 'smartwound_ai_local_users_v1';
 
       const WOUND_TYPES = {
         ar: [
@@ -881,7 +882,7 @@
                 </div>
                 <div class="grid-2" style="gap:10px;">
                   <div class="field">
-                    <label>${t.role}</label>
+                    <label>${t.role} <span class="card-sub">(${state.lang === 'ar' ? 'يُحدد عند إنشاء الحساب' : 'selected at sign-up'})</span></label>
                     <select id="authRole" class="select">
                       <option value="clinician">${t.roles.clinician}</option>
                       <option value="reviewer">${t.roles.reviewer}</option>
@@ -932,8 +933,15 @@
         const email = document.getElementById('authEmail').value.trim();
         const password = document.getElementById('authPassword').value;
         const name = (document.getElementById('authName').value || email.split('@')[0]).trim();
-        const role = document.getElementById('authRole').value;
+        let role = document.getElementById('authRole').value;
         const provider = document.getElementById('authProvider').value;
+        const localUsers = safeReadJson(USERS_KEY, {});
+        if (mode === 'signup') {
+          localUsers[email.toLowerCase()] = { name, role, createdAt: new Date().toISOString() };
+          safeWriteJson(USERS_KEY, localUsers);
+        } else if (mode === 'signin' && localUsers[email.toLowerCase()]) {
+          role = localUsers[email.toLowerCase()].role;
+        }
 
         dbCfg.provider = provider;
         safeWriteJson(DB_CFG_KEY, dbCfg);
@@ -959,9 +967,10 @@
           }
         }
 
-        session = { email, name, role, provider, signedInAt: new Date().toISOString() };
+        const account = localUsers[email.toLowerCase()] || {};
+        session = { email, name: account.name || name, role: account.role || role, provider, signedInAt: new Date().toISOString() };
         // Reset the previous user's saved screen so a Doctor never inherits the Nurse workspace.
-        state.view = role === 'reviewer' ? 'doctorAssessment' : 'dashboard';
+        state.view = session.role === 'reviewer' ? 'doctorAssessment' : 'dashboard';
         safeWriteJson(SESSION_KEY, session);
         logAudit(`تسجيل دخول (${mode}) للمستخدم ${email}`, `Auth (${mode}) for ${email}`);
         persist();
@@ -1909,24 +1918,6 @@
                     <div class="field"><label>Pain (0-10): ${f.pain}</label><input type="range" min="0" max="10" value="${f.pain}" oninput="state.form.pain=Number(this.value);render();" /></div>
                     <div class="field"><label>DFU / Perfusion</label><input class="input" value="${escapeHtml(f.dfuCheck)}" oninput="state.form.dfuCheck=this.value;render();" /></div>
                   </div>
-                  <div class="kpi" style="margin-top:10px;">
-                    <div style="font-weight:800;">${isAr ? 'حسابات أبعاد الجرح' : 'Wound dimension calculations'}</div>
-                    <div class="grid-4" style="margin-top:8px;">
-                      <div><div class="kpi-label">Area (cm²)</div><div class="kpi-val">${(Math.max(0,Number(f.length)||0)*Math.max(0,Number(f.width)||0)).toFixed(2)}</div></div>
-                      <div><div class="kpi-label">Perimeter (cm)</div><div class="kpi-val">${(2*(Math.max(0,Number(f.length)||0)+Math.max(0,Number(f.width)||0))).toFixed(2)}</div></div>
-                      <div><div class="kpi-label">Est. volume (cm³)</div><div class="kpi-val">${(Math.max(0,Number(f.length)||0)*Math.max(0,Number(f.width)||0)*Math.max(0,Number(f.depth)||0)).toFixed(2)}</div></div>
-                      <div><div class="kpi-label">L:W ratio</div><div class="kpi-val">${Number(f.width)>0?(Number(f.length)/Number(f.width)).toFixed(2):'—'}</div></div>
-                    </div>
-                    <div class="card-sub" style="margin-top:6px;">${isAr ? 'هذه حسابات هندسية من القياسات المدخلة. تقدير الأبعاد من الصورة يحتاج مرجع معايرة واضحاً، ولا يُعد تحليلاً سريرياً معتمداً.' : 'These are geometric calculations from entered measurements. Image-based sizing requires a visible calibration reference and is not validated clinical AI.'}</div>
-                    ${state.calibrated && state.aiMeas ? `<div class="card-sub" style="margin-top:4px;">${isAr ? 'تقدير الصورة بعد المعايرة:' : 'Calibrated image estimate:'} ${Number(state.aiMeas.lengthCm||0).toFixed(2)} × ${Number(state.aiMeas.widthCm||0).toFixed(2)} cm · ${Number(state.aiMeas.areaCm2||0).toFixed(2)} cm²</div>` : ''}
-                  </div>
-                  <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:12.5px;font-weight:700;">
-                    <label style="color:var(--danger);"><input type="checkbox" ${f.sepsisFlag?'checked':''} onchange="state.form.sepsisFlag=this.checked;render();" /> Sepsis / Systemic</label>
-                    <label><input type="checkbox" ${f.skinFlags.warmth?'checked':''} onchange="state.form.skinFlags.warmth=this.checked;render();" /> Warmth</label>
-                    <label><input type="checkbox" ${f.skinFlags.edema?'checked':''} onchange="state.form.skinFlags.edema=this.checked;render();" /> Edema</label>
-                    <label><input type="checkbox" ${f.skinFlags.induration?'checked':''} onchange="state.form.skinFlags.induration=this.checked;render();" /> Induration</label>
-                    <label><input type="checkbox" ${f.skinFlags.maceration?'checked':''} onchange="state.form.skinFlags.maceration=this.checked;render();" /> Maceration</label>
-                  </div>
                   <button type="button" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:14px;" onclick="saveAssessment()">${a.saveBtn}</button>
                 </div>
               </div>
@@ -2037,9 +2028,10 @@
         };
         const roleViews = allowedViews[(session && session.role)] || allowedViews.clinician;
         if (!roleViews.includes(state.view)) {
-          state.view = (session && session.role) === 'reviewer' ? 'doctorAssessment' : 'dashboard';
+          state.view = session.role === 'reviewer' ? 'doctorAssessment' : 'dashboard';
           persist();
         }
+        if (session.role === 'reviewer' && state.view === 'dashboard') state.view = 'doctorAssessment';
         const isAr = state.lang === 'ar';
         document.documentElement.lang = isAr ? 'ar' : 'en';
         document.documentElement.dir = isAr ? 'rtl' : 'ltr';
